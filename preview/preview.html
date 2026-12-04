@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="en" data-bs-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CrispSnap Studio</title>
+  <link rel="stylesheet" href="../vendor/bootstrap/bootstrap.min.css">
+  <style>
+    html, body {
+      height: 100%;
+    }
+    .studio-layout {
+      height: calc(100vh - 53px);
+    }
+    .canvas-stage {
+      flex: 1 1 auto;
+      position: relative;
+      overflow: hidden;
+      cursor: grab;
+      user-select: none;
+      touch-action: none;
+      background-color: #16191f;
+      background-image:
+        linear-gradient(45deg, #1f242d 25%, transparent 25%),
+        linear-gradient(-45deg, #1f242d 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #1f242d 75%),
+        linear-gradient(-45deg, transparent 75%, #1f242d 75%);
+      background-size: 24px 24px;
+      background-position: 0 0, 0 12px, 12px -12px, -12px 0;
+    }
+    .canvas-stage.is-panning {
+      cursor: grabbing;
+    }
+    #preview-canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      transform-origin: 0 0;
+      will-change: transform;
+    }
+    .studio-sidebar {
+      width: 312px;
+      flex-shrink: 0;
+    }
+    .section-label {
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+    .bg-swatch {
+      width: 26px;
+      height: 26px;
+      border-radius: 6px;
+      border: 2px solid rgba(255, 255, 255, 0.12);
+      cursor: pointer;
+      padding: 0;
+      transition: transform 0.1s ease, border-color 0.1s ease;
+    }
+    .bg-swatch:hover {
+      transform: scale(1.08);
+    }
+    .bg-swatch.active {
+      border-color: #0d6efd;
+      box-shadow: 0 0 0 2px rgba(13, 110, 253, 0.4);
+    }
+    .bg-none {
+      background: repeating-conic-gradient(#495057 0% 25%, #212529 0% 50%) 50% / 10px 10px;
+    }
+    .bg-white-swatch { background: #ffffff; }
+    .bg-soft-swatch { background: #e2e8f0; }
+    .bg-dark-swatch { background: #0f172a; }
+    .bg-carbon-swatch { background: linear-gradient(135deg, #1e293b, #090d16); }
+    .bg-indigo-swatch { background: linear-gradient(135deg, #4f46e5, #06b6d4); }
+    .bg-sunset-swatch { background: linear-gradient(135deg, #f97316, #ec4899); }
+    .bg-emerald-swatch { background: linear-gradient(135deg, #10b981, #3b82f6); }
+    .bg-aurora-swatch { background: linear-gradient(135deg, #7c3aed, #ec4899 52%, #06b6d4); }
+    .bg-peach-swatch { background: linear-gradient(135deg, #fde68a, #fca5a5 55%, #c4b5fd); }
+    .bg-lavender-swatch { background: linear-gradient(135deg, #a855f7, #6366f1); }
+    .bg-gold-swatch { background: linear-gradient(135deg, #f59e0b, #ef4444); }
+    .bg-blur-swatch {
+      background:
+        radial-gradient(circle at 30% 35%, rgba(56, 189, 248, 0.9), transparent 55%),
+        radial-gradient(circle at 75% 65%, rgba(236, 72, 153, 0.9), transparent 55%),
+        #1e293b;
+      position: relative;
+      overflow: hidden;
+    }
+    .bg-blur-swatch::after {
+      content: "";
+      position: absolute;
+      inset: 5px;
+      border-radius: 3px;
+      border: 1.5px solid rgba(255, 255, 255, 0.85);
+      background: rgba(15, 23, 42, 0.35);
+    }
+    .history-thumb {
+      height: 150px;
+      object-fit: contain;
+      background: #16191f;
+    }
+    .gizmo-overlay {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 5;
+    }
+    .gizmo-handle {
+      pointer-events: auto;
+      cursor: pointer;
+    }
+    .gizmo-handle:hover {
+      filter: brightness(1.25);
+    }
+    .annotate-bar {
+      position: absolute;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 6;
+      background: rgba(20, 23, 30, 0.86);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 999px;
+      padding: 6px 12px;
+      backdrop-filter: blur(16px);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5);
+    }
+    .annotate-tool-btn {
+      border-radius: 999px !important;
+      padding: 5px 10px;
+      font-size: 0.78rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      border: none;
+    }
+    .annotate-color-dot {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      padding: 0;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      overflow: hidden;
+      cursor: pointer;
+    }
+    .annotate-color-dot::-webkit-color-swatch-wrapper {
+      padding: 0;
+    }
+    .annotate-color-dot::-webkit-color-swatch {
+      border: none;
+      border-radius: 50%;
+    }
+    .cs-inline-text {
+      background: rgba(15, 23, 42, 0.92);
+      color: #f8fafc;
+      border: 1.5px solid #3b82f6;
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 13px;
+      min-width: 190px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      outline: none;
+    }
+    .canvas-stage.mode-edit {
+      cursor: crosshair;
+    }
+    .canvas-stage.mode-gizmo {
+      cursor: default;
+    }
+  </style>
+</head>
+<body class="bg-body d-flex flex-column overflow-hidden">
+  <!-- Navbar -->
+  <nav class="navbar bg-body-tertiary border-bottom border-secondary-subtle px-3 py-2">
+    <div class="container-fluid px-0">
+      <div class="d-flex align-items-center gap-3">
+        <div class="d-flex align-items-center gap-2">
+          <img src="../icons/icon-48.png" alt="CrispSnap" width="20" height="20" class="rounded">
+          <span class="fw-semibold">CrispSnap</span>
+        </div>
+
+        <div class="btn-group btn-group-sm" role="group" aria-label="Studio views">
+          <button type="button" class="btn btn-primary" id="tab-studio">Studio</button>
+          <button type="button" class="btn btn-outline-secondary" id="tab-history">History</button>
+        </div>
+
+        <span class="small text-secondary d-none d-md-inline" id="meta-summary">—</span>
+      </div>
+
+      <div class="d-flex align-items-center gap-2" id="studio-actions">
+        <div class="btn-group btn-group-sm" role="group" aria-label="Canvas tool">
+          <button type="button" class="btn btn-primary" id="tool-pan" title="Pan & Zoom (Hold Space)">Pan</button>
+          <button type="button" class="btn btn-outline-secondary" id="tool-gizmo" title="Interactive 3D Gizmo">3D Gizmo</button>
+          <button type="button" class="btn btn-outline-secondary" id="tool-edit" title="Edit / Annotate inside capture">Edit</button>
+        </div>
+
+        <div class="btn-group btn-group-sm" role="group" aria-label="Zoom controls">
+          <button type="button" class="btn btn-outline-secondary" id="btn-zoom-out" title="Zoom out">−</button>
+          <button type="button" class="btn btn-primary" id="btn-zoom-fit" title="Fit to screen">Fit</button>
+          <button type="button" class="btn btn-outline-secondary" id="btn-zoom-100" title="100% (1:1)">100%</button>
+          <button type="button" class="btn btn-outline-secondary" id="btn-zoom-in" title="Zoom in">+</button>
+        </div>
+        <span class="small text-secondary" style="min-width: 58px; text-align: center;" id="zoom-readout">Fit</span>
+        <button type="button" class="btn btn-outline-secondary btn-sm" id="btn-copy">Copy</button>
+        <button type="button" class="btn btn-primary btn-sm fw-medium" id="btn-download">Save</button>
+      </div>
+
+      <div class="d-flex align-items-center gap-2 d-none" id="history-actions">
+        <button type="button" class="btn btn-outline-danger btn-sm" id="btn-clear-history">Clear History</button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Studio View -->
+  <div class="d-flex studio-layout" id="view-studio">
+    <main class="canvas-stage" id="canvas-stage">
+      <div class="text-secondary text-center position-absolute top-50 start-50 translate-middle d-none" id="empty-state">
+        <p class="mb-1 fw-medium">No capture loaded</p>
+        <p class="small mb-0">Press <kbd>Alt+Shift+S</kbd> on any webpage to pick an element.</p>
+      </div>
+      <canvas id="preview-canvas"></canvas>
+      <svg class="gizmo-overlay d-none" id="gizmo-overlay"></svg>
+
+      <!-- Floating Edit / Annotation Dock -->
+      <div class="annotate-bar d-none" id="annotate-bar">
+        <div class="d-flex align-items-center gap-2 flex-nowrap">
+          <div class="d-flex align-items-center gap-1" role="group" id="annotate-tool-group">
+            <button type="button" class="btn btn-primary btn-sm annotate-tool-btn" data-tool="arrow" title="Arrow">
+              <svg width="13" height="13" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+                <path fill-rule="evenodd" d="M14 2.5a.5.5 0 0 0-.5-.5h-6a.5.5 0 0 0 0 1h4.793L2.146 13.146a.5.5 0 0 0 .708.708L13 3.707V8.5a.5.5 0 0 0 1 0z"/>
+              </svg>
+              Arrow
+            </button>
+            <button type="button" class="btn btn-outline-secondary btn-sm annotate-tool-btn" data-tool="rect" title="Highlight Box">
+              <svg width="13" height="13" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M14 1a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1zM2 0a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V2a2 2 0 0 0-2-2z"/>
+              </svg>
+              Box
+            </button>
+            <button type="button" class="btn btn-outline-secondary btn-sm annotate-tool-btn" data-tool="blur" title="Blur / Redact">
+              <svg width="13" height="13" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M1 2.5A1.5 1.5 0 0 1 2.5 1h3A1.5 1.5 0 0 1 7 2.5v3A1.5 1.5 0 0 1 5.5 7h-3A1.5 1.5 0 0 1 1 5.5zm8 0A1.5 1.5 0 0 1 10.5 1h3A1.5 1.5 0 0 1 15 2.5v3A1.5 1.5 0 0 1 13.5 7h-3A1.5 1.5 0 0 1 9 5.5zm-8 8A1.5 1.5 0 0 1 2.5 9h3A1.5 1.5 0 0 1 7 10.5v3A1.5 1.5 0 0 1 5.5 15h-3A1.5 1.5 0 0 1 1 13.5zm8 0A1.5 1.5 0 0 1 10.5 9h3a1.5 1.5 0 0 1 1.5 1.5v3a1.5 1.5 0 0 1-1.5 1.5h-3A1.5 1.5 0 0 1 9 13.5z"/>
+              </svg>
+              Blur
+            </button>
+            <button type="button" class="btn btn-outline-secondary btn-sm annotate-tool-btn" data-tool="pen" title="Freehand Pen">
+              <svg width="13" height="13" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="m13.498.795.149-.149a1.207 1.207 0 1 1 1.707 1.708l-.149.148a1.5 1.5 0 0 1-.059 2.059L4.854 14.854a.5.5 0 0 1-.233.131l-4 1a.5.5 0 0 1-.606-.606l1-4a.5.5 0 0 1 .131-.232l9.642-9.642a.5.5 0 0 0-.642.056L6.854 4.854a.5.5 0 1 1-.708-.708L9.44.854A1.5 1.5 0 0 1 11.5.796a1.5 1.5 0 0 1 1.998-.001"/>
+              </svg>
+              Pen
+            </button>
+            <button type="button" class="btn btn-outline-secondary btn-sm annotate-tool-btn" data-tool="text" title="Text Callout">
+              <svg width="13" height="13" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M12.258 3h-8.51l-.083 2.46h.479c.26-1.544.758-1.783 2.693-1.845l.424-.013v7.827c0 .663-.144.82-1.3.923v.52h4.082v-.52c-1.162-.103-1.306-.26-1.306-.923V3.602l.431.013c1.934.062 2.434.301 2.693 1.846h.479z"/>
+              </svg>
+              Text
+            </button>
+          </div>
+
+          <div class="vr opacity-25"></div>
+
+          <input type="color" class="annotate-color-dot" id="annotate-color" value="#ef4444" title="Color">
+          <input type="range" class="form-range" style="width: 64px;" min="2" max="12" step="1" value="4" id="annotate-size" title="Size">
+
+          <div class="vr opacity-25"></div>
+
+          <button type="button" class="btn btn-outline-secondary btn-sm annotate-tool-btn" id="annotate-undo" title="Undo (Ctrl+Z)">
+            <svg width="13" height="13" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+              <path fill-rule="evenodd" d="M8 3a5 5 0 1 1-4.546 2.914.5.5 0 0 0-.908-.417A6 6 0 1 0 8 2z"/>
+              <path d="M8 4.466V.534a.25.25 0 0 0-.41-.192L5.23 2.308a.25.25 0 0 0 0 .384l2.36 1.966A.25.25 0 0 0 8 4.466"/>
+            </svg>
+            Undo
+          </button>
+          <button type="button" class="btn btn-outline-danger btn-sm annotate-tool-btn" id="annotate-clear" title="Clear all">Clear</button>
+        </div>
+      </div>
+    </main>
+
+    <aside class="studio-sidebar border-start border-secondary-subtle bg-body-tertiary p-3 overflow-auto">
+      <!-- Presets Dropdown Row -->
+      <div class="mb-3">
+        <div class="d-flex align-items-center justify-content-between mb-1">
+          <label class="section-label text-secondary" for="preset-select">Preset</label>
+          <button type="button" class="btn btn-link btn-sm text-secondary text-decoration-none p-0" style="font-size: 0.75rem;" id="btn-reset-style">Reset</button>
+        </div>
+        <div class="input-group input-group-sm">
+          <button class="btn btn-outline-secondary" type="button" id="preset-prev" title="Previous preset">‹</button>
+          <select class="form-select" id="preset-select">
+            <option value="raw">Raw (Original)</option>
+            <option value="social">Social Aurora</option>
+            <option value="glass">Frosted Glass</option>
+            <option value="blur-glow">Blurred Backdrop</option>
+            <option value="angled-3d">3D Showcase</option>
+            <option value="safari-clean">Clean Browser</option>
+            <option value="minimal">Minimal Light</option>
+            <option value="noir">Noir Carbon</option>
+            <option value="sunset-tilt">Sunset Pop</option>
+            <option value="win11">Windows 11 Dark</option>
+            <option value="custom" hidden>Custom</option>
+          </select>
+          <button class="btn btn-outline-secondary" type="button" id="preset-next" title="Next preset">›</button>
+        </div>
+      </div>
+
+      <hr class="border-secondary-subtle my-3">
+
+      <!-- Background & Grain -->
+      <div class="mb-3">
+        <div class="d-flex align-items-center justify-content-between mb-2">
+          <span class="section-label text-secondary">Background</span>
+          <input type="color" class="form-control form-control-color form-control-sm border-secondary-subtle p-0" style="width: 24px; height: 20px;" id="bg-custom-color" value="#3b82f6" title="Custom solid color">
+        </div>
+        <div class="d-flex flex-wrap gap-2 mb-2" id="bg-swatches">
+          <button type="button" class="bg-swatch bg-none active" data-bg="none" title="Transparent"></button>
+          <button type="button" class="bg-swatch bg-blur-swatch" data-bg="blur-img" title="Blurred Image (Zoomed)"></button>
+          <button type="button" class="bg-swatch bg-white-swatch" data-bg="white" title="White"></button>
+          <button type="button" class="bg-swatch bg-soft-swatch" data-bg="soft" title="Soft Slate"></button>
+          <button type="button" class="bg-swatch bg-dark-swatch" data-bg="slate" title="Midnight"></button>
+          <button type="button" class="bg-swatch bg-carbon-swatch" data-bg="carbon" title="Carbon"></button>
+          <button type="button" class="bg-swatch bg-indigo-swatch" data-bg="indigo" title="Indigo"></button>
+          <button type="button" class="bg-swatch bg-aurora-swatch" data-bg="aurora" title="Aurora Mesh"></button>
+          <button type="button" class="bg-swatch bg-sunset-swatch" data-bg="sunset" title="Sunset"></button>
+          <button type="button" class="bg-swatch bg-emerald-swatch" data-bg="emerald" title="Emerald"></button>
+          <button type="button" class="bg-swatch bg-peach-swatch" data-bg="peach" title="Peach Pastel"></button>
+          <button type="button" class="bg-swatch bg-lavender-swatch" data-bg="lavender" title="Lavender"></button>
+          <button type="button" class="bg-swatch bg-gold-swatch" data-bg="gold" title="Amber Red"></button>
+        </div>
+
+        <div class="row g-2 mb-1 d-none" id="blur-controls">
+          <div class="col-6">
+            <div class="d-flex justify-content-between small text-secondary">
+              <label for="bg-blur">Blur</label>
+              <span id="bg-blur-val">36px</span>
+            </div>
+            <input type="range" class="form-range" min="8" max="80" step="4" value="36" id="bg-blur">
+          </div>
+          <div class="col-6">
+            <div class="d-flex justify-content-between small text-secondary">
+              <label for="bg-img-zoom">BG Zoom</label>
+              <span id="bg-img-zoom-val">1.6x</span>
+            </div>
+            <input type="range" class="form-range" min="110" max="300" step="10" value="160" id="bg-img-zoom">
+          </div>
+        </div>
+
+        <div class="row g-2">
+          <div class="col-6" id="angle-control">
+            <div class="d-flex justify-content-between small text-secondary">
+              <label for="bg-angle">Angle</label>
+              <span id="bg-angle-val">135°</span>
+            </div>
+            <input type="range" class="form-range" min="0" max="360" step="15" value="135" id="bg-angle">
+          </div>
+          <div class="col-6">
+            <div class="d-flex justify-content-between small text-secondary">
+              <label for="bg-noise">Grain</label>
+              <span id="bg-noise-val">0%</span>
+            </div>
+            <input type="range" class="form-range" min="0" max="25" step="5" value="0" id="bg-noise">
+          </div>
+        </div>
+      </div>
+
+      <hr class="border-secondary-subtle my-3">
+
+      <!-- Window Frame Dropdown Row -->
+      <div class="mb-3">
+        <label class="section-label text-secondary d-block mb-1" for="chrome-select">Window Frame</label>
+        <div class="input-group input-group-sm mb-2">
+          <button class="btn btn-outline-secondary" type="button" id="chrome-prev" title="Previous frame">‹</button>
+          <select class="form-select" id="chrome-select">
+            <option value="none">None (Image only)</option>
+            <option value="mac-dark">macOS Dark</option>
+            <option value="mac-light">macOS Light</option>
+            <option value="safari-dark">Browser Dark</option>
+            <option value="safari-light">Browser Light</option>
+            <option value="win-dark">Windows 11 Dark</option>
+            <option value="win-light">Windows 11 Light</option>
+            <option value="glass">Glass Bezel</option>
+            <option value="dark-bezel">Dark Bezel</option>
+            <option value="arc-frame">Arc Floating</option>
+          </select>
+          <button class="btn btn-outline-secondary" type="button" id="chrome-next" title="Next frame">›</button>
+        </div>
+        <input type="text" class="form-control form-control-sm d-none" id="chrome-title" placeholder="Optional window title / URL">
+      </div>
+
+      <hr class="border-secondary-subtle my-3">
+
+      <!-- Canvas & Shape -->
+      <div class="mb-3">
+        <div class="section-label text-secondary mb-2">Canvas &amp; Shape</div>
+
+        <!-- Aspect Ratio Row -->
+        <div class="mb-2">
+          <label class="form-label small text-secondary mb-1" for="aspect-select">Aspect Ratio</label>
+          <div class="input-group input-group-sm">
+            <button class="btn btn-outline-secondary" type="button" id="aspect-prev" title="Previous ratio">‹</button>
+            <select class="form-select" id="aspect-select">
+              <option value="auto">Auto Ratio</option>
+              <option value="16:9">16:9 Widescreen</option>
+              <option value="4:3">4:3 Classic</option>
+              <option value="1:1">1:1 Square</option>
+              <option value="4:5">4:5 Portrait</option>
+              <option value="9:16">9:16 Story</option>
+            </select>
+            <button class="btn btn-outline-secondary" type="button" id="aspect-next" title="Next ratio">›</button>
+          </div>
+        </div>
+
+        <!-- Shadow Row -->
+        <div class="mb-2">
+          <label class="form-label small text-secondary mb-1" for="shadow-select">Shadow</label>
+          <div class="input-group input-group-sm">
+            <button class="btn btn-outline-secondary" type="button" id="shadow-prev" title="Previous shadow">‹</button>
+            <select class="form-select" id="shadow-select">
+              <option value="none">None</option>
+              <option value="soft">Soft</option>
+              <option value="deep">Deep</option>
+              <option value="ambient">Ambient Glow</option>
+            </select>
+            <button class="btn btn-outline-secondary" type="button" id="shadow-next" title="Next shadow">›</button>
+          </div>
+        </div>
+
+        <div class="row g-2 mb-2">
+          <div class="col-4">
+            <div class="d-flex justify-content-between small text-secondary">
+              <label for="frame-padding">Pad</label>
+              <span id="frame-padding-val">0</span>
+            </div>
+            <input type="range" class="form-range" min="0" max="160" step="8" value="0" id="frame-padding">
+          </div>
+          <div class="col-4">
+            <div class="d-flex justify-content-between small text-secondary">
+              <label for="frame-radius">Rad</label>
+              <span id="frame-radius-val">0</span>
+            </div>
+            <input type="range" class="form-range" min="0" max="40" step="2" value="0" id="frame-radius">
+          </div>
+          <div class="col-4">
+            <div class="d-flex justify-content-between small text-secondary">
+              <label for="frame-border">Line</label>
+              <span id="frame-border-val">0</span>
+            </div>
+            <input type="range" class="form-range" min="0" max="8" step="1" value="0" id="frame-border">
+          </div>
+        </div>
+      </div>
+
+      <hr class="border-secondary-subtle my-3">
+
+      <!-- 3D Rotation (X / Y / Z Axes) -->
+      <div class="mb-3">
+        <div class="d-flex align-items-center justify-content-between mb-1">
+          <span class="section-label text-secondary">3D Rotation</span>
+          <button type="button" class="btn btn-link btn-sm text-secondary text-decoration-none p-0" style="font-size: 0.75rem;" id="btn-reset-rot">Zero</button>
+        </div>
+
+        <div class="row g-2">
+          <div class="col-4">
+            <div class="d-flex justify-content-between small text-secondary">
+              <label for="rot-x">X</label>
+              <span id="rot-x-val">0°</span>
+            </div>
+            <input type="range" class="form-range" min="-25" max="25" step="1" value="0" id="rot-x">
+          </div>
+          <div class="col-4">
+            <div class="d-flex justify-content-between small text-secondary">
+              <label for="rot-y">Y</label>
+              <span id="rot-y-val">0°</span>
+            </div>
+            <input type="range" class="form-range" min="-25" max="25" step="1" value="0" id="rot-y">
+          </div>
+          <div class="col-4">
+            <div class="d-flex justify-content-between small text-secondary">
+              <label for="rot-z">Z</label>
+              <span id="rot-z-val">0°</span>
+            </div>
+            <input type="range" class="form-range" min="-20" max="20" step="1" value="0" id="rot-z">
+          </div>
+        </div>
+      </div>
+
+      <hr class="border-secondary-subtle my-3">
+
+      <!-- Caption / Watermark & Source -->
+      <div class="mb-3">
+        <label class="section-label text-secondary d-block mb-1" for="watermark-text">Caption / Watermark</label>
+        <input type="text" class="form-control form-control-sm" id="watermark-text" placeholder="@handle or caption (optional)">
+      </div>
+
+      <div class="pt-2 border-top border-secondary-subtle small">
+        <div class="text-secondary mb-1">Element</div>
+        <div class="font-monospace text-truncate mb-1" id="meta-selector">—</div>
+        <a href="#" target="_blank" rel="noopener noreferrer" class="text-decoration-none text-truncate d-block" id="meta-url">—</a>
+      </div>
+    </aside>
+  </div>
+
+  <!-- History View -->
+  <div class="studio-layout overflow-auto p-4 d-none" id="view-history">
+    <div class="container-xl">
+      <div class="text-secondary text-center py-5 d-none" id="history-empty">
+        No captures in history yet.
+      </div>
+      <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 g-3" id="history-grid"></div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container position-fixed bottom-0 end-0 p-3">
+    <div id="studio-toast" class="toast align-items-center text-bg-success border-0" role="alert" aria-live="assertive" aria-atomic="true">
+      <div class="d-flex">
+        <div class="toast-body small fw-medium" id="studio-toast-body">Copied!</div>
+        <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../vendor/bootstrap/bootstrap.bundle.min.js"></script>
+  <script type="module" src="preview.js"></script>
+</body>
+</html>

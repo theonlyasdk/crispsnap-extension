@@ -1,0 +1,51 @@
+{
+  "manifest_version": 3,
+  "name": "CrispSnap — HiDPI Element Capture",
+  "version": "1.0.0",
+  "description": "Capture crisp high-DPI screenshots of any webpage element or region with a uBlock Origin-style element picker and Bootstrap 5 UI.",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage",
+    "unlimitedStorage",
+    "downloads",
+    "debugger",
+    "contextMenus"
+  ],
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_title": "CrispSnap — HiDPI Element Capture",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon-16.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "background": {
+    "service_worker": "background/service-worker.js",
+    "type": "module"
+  },
+  "commands": {
+    "start-element-picker": {
+      "suggested_key": {
+        "default": "Alt+Shift+S"
+      },
+      "description": "Launch the uBlock-style element capture picker"
+    }
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "vendor/bootstrap/bootstrap.min.css"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
+    }
+  ]
+}
