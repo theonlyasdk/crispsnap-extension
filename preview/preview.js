@@ -32,6 +32,7 @@ const zoomReadout = document.getElementById('zoom-readout');
 const btnCopy = document.getElementById('btn-copy');
 const btnDownload = document.getElementById('btn-download');
 const btnClearHistory = document.getElementById('btn-clear-history');
+const themeToggle = document.getElementById('theme-toggle');
 
 const toolPan = document.getElementById('tool-pan');
 const toolGizmo = document.getElementById('tool-gizmo');
@@ -47,6 +48,13 @@ const annotateClear = document.getElementById('annotate-clear');
 const presetSelect = document.getElementById('preset-select');
 const presetPrev = document.getElementById('preset-prev');
 const presetNext = document.getElementById('preset-next');
+const customPresetsGroup = document.getElementById('custom-presets-group');
+const btnSavePreset = document.getElementById('btn-save-preset');
+const btnDeletePreset = document.getElementById('btn-delete-preset');
+const savePresetRow = document.getElementById('save-preset-row');
+const presetNameInput = document.getElementById('preset-name-input');
+const btnConfirmSavePreset = document.getElementById('btn-confirm-save-preset');
+const btnCancelSavePreset = document.getElementById('btn-cancel-save-preset');
 const btnResetStyle = document.getElementById('btn-reset-style');
 
 const bgSwatches = document.getElementById('bg-swatches');
@@ -279,7 +287,11 @@ let lastLayout = null; // stores card geometry & 3D projection params for gizmo 
 let annotations = [];
 let activeAnnotateTool = 'arrow';
 let draftAnnotation = null;
+let selectedAnnotationIndex = -1;
+let annotationDrag = null; // { index, startImgX, startImgY, origItem }
 let activeTextInput = null;
+let customPresets = {};
+let currentTheme = 'dark';
 
 function showToast(msg, variant = 'success') {
   toastEl.className = `toast align-items-center text-bg-${variant} border-0`;
@@ -911,6 +923,8 @@ function renderCanvas() {
 
 function syncControlsFromState() {
   presetSelect.value = frameState.preset || 'custom';
+  const isSavedCustom = Boolean(customPresets[frameState.preset]);
+  btnDeletePreset.classList.toggle('d-none', !isSavedCustom);
 
   bgSwatches.querySelectorAll('.bg-swatch').forEach((s) => {
     s.classList.toggle('active', s.dataset.bg === frameState.bg);
@@ -1209,11 +1223,28 @@ async function downloadImage() {
   });
 }
 
-async function init() {
-  const { settings } = await chrome.storage.local.get('settings');
-  if (settings?.theme) {
-    document.documentElement.setAttribute('data-bs-theme', settings.theme === 'light' ? 'light' : 'dark');
+function applyTheme(theme) {
+  currentTheme = theme === 'light' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-bs-theme', currentTheme);
+}
+
+function renderCustomPresetsDropdown() {
+  customPresetsGroup.innerHTML = '';
+  const entries = Object.entries(customPresets);
+  customPresetsGroup.classList.toggle('d-none', entries.length === 0);
+  for (const [id, item] of entries) {
+    const opt = document.createElement('option');
+    opt.value = id;
+    opt.textContent = item.name;
+    customPresetsGroup.appendChild(opt);
   }
+}
+
+async function init() {
+  const { settings, customPresets: savedPresets = {} } = await chrome.storage.local.get(['settings', 'customPresets']);
+  applyTheme(settings?.theme || 'dark');
+  customPresets = savedPresets || {};
+  renderCustomPresetsDropdown();
 
   wireSelectArrows(presetSelect, presetPrev, presetNext);
   wireSelectArrows(chromeSelect, chromePrev, chromeNext);
@@ -1275,6 +1306,23 @@ canvasStage.addEventListener('mousedown', (e) => {
     const pt = unprojectClientToImage(e.clientX, e.clientY);
     if (!pt) return;
 
+    if (activeAnnotateTool === 'select') {
+      const hitIdx = hitTestAnnotation(pt.x, pt.y);
+      selectedAnnotationIndex = hitIdx;
+      if (hitIdx !== -1) {
+        annotationDrag = {
+          index: hitIdx,
+          startX: pt.x,
+          startY: pt.y,
+          orig: structuredClone(annotations[hitIdx])
+        };
+      }
+      renderCanvas();
+      return;
+    }
+
+    selectedAnnotationIndex = -1;
+
     if (activeAnnotateTool === 'text') {
       e.preventDefault();
       spawnInlineTextEditor(e.clientX, e.clientY, pt.x, pt.y);
@@ -1309,6 +1357,26 @@ window.addEventListener('mousemove', (e) => {
     return;
   }
 
+  if (annotationDrag) {
+    const pt = unprojectClientToImage(e.clientX, e.clientY);
+    if (!pt) return;
+    const dx = pt.x - annotationDrag.startX;
+    const dy = pt.y - annotationDrag.startY;
+    const orig = annotationDrag.orig;
+    const target = annotations[annotationDrag.index];
+    if (target) {
+      target.x1 = orig.x1 + dx;
+      target.y1 = orig.y1 + dy;
+      target.x2 = orig.x2 + dx;
+      target.y2 = orig.y2 + dy;
+      if (orig.points && target.points) {
+        target.points = orig.points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
+      }
+      renderCanvas();
+    }
+    return;
+  }
+
   if (draftAnnotation) {
     const pt = unprojectClientToImage(e.clientX, e.clientY);
     if (!pt) return;
@@ -1330,6 +1398,9 @@ window.addEventListener('mouseup', () => {
     gizmoDrag = null;
     renderGizmo();
   }
+  if (annotationDrag) {
+    annotationDrag = null;
+  }
   if (draftAnnotation) {
     const d = draftAnnotation;
     draftAnnotation = null;
@@ -1345,15 +1416,75 @@ window.addEventListener('resize', () => {
   if (zoomMode === 'fit') applyZoom();
 });
 
-// Presets & Reset
+// Presets & Reset & Custom Preset Saving
 presetSelect.addEventListener('change', () => {
-  const preset = PRESETS[presetSelect.value];
+  const val = presetSelect.value;
+  const builtIn = PRESETS[val];
+  const saved = customPresets[val]?.state;
+  const preset = builtIn || saved;
   if (!preset) return;
   const preservedTitle = frameState.chromeTitle;
   const preservedWatermark = frameState.watermark;
-  frameState = { ...preset, chromeTitle: preservedTitle, watermark: preservedWatermark };
+  frameState = { ...DEFAULT_FRAME, ...preset, preset: val, chromeTitle: preservedTitle, watermark: preservedWatermark };
   syncControlsFromState();
   renderCanvas();
+});
+
+btnSavePreset.addEventListener('click', () => {
+  savePresetRow.classList.remove('d-none');
+  presetNameInput.value = '';
+  presetNameInput.focus();
+});
+
+btnCancelSavePreset.addEventListener('click', () => {
+  savePresetRow.classList.add('d-none');
+});
+
+async function commitSaveCustomPreset() {
+  const name = presetNameInput.value.trim();
+  if (!name) return;
+  const id = `user-${Date.now()}`;
+  const stateCopy = { ...frameState };
+  delete stateCopy.chromeTitle;
+  delete stateCopy.watermark;
+  customPresets[id] = { name, state: stateCopy };
+  await chrome.storage.local.set({ customPresets });
+  renderCustomPresetsDropdown();
+  frameState.preset = id;
+  savePresetRow.classList.add('d-none');
+  syncControlsFromState();
+  showToast(`Saved preset "${name}"`);
+}
+
+btnConfirmSavePreset.addEventListener('click', commitSaveCustomPreset);
+presetNameInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    commitSaveCustomPreset();
+  } else if (e.key === 'Escape') {
+    savePresetRow.classList.add('d-none');
+  }
+});
+
+btnDeletePreset.addEventListener('click', async () => {
+  const id = frameState.preset;
+  if (!customPresets[id]) return;
+  const deletedName = customPresets[id].name;
+  delete customPresets[id];
+  await chrome.storage.local.set({ customPresets });
+  renderCustomPresetsDropdown();
+  frameState.preset = 'custom';
+  syncControlsFromState();
+  showToast(`Deleted "${deletedName}"`, 'secondary');
+});
+
+themeToggle.addEventListener('click', async () => {
+  const next = currentTheme === 'dark' ? 'light' : 'dark';
+  applyTheme(next);
+  await chrome.runtime.sendMessage({
+    type: 'CRISP_SAVE_SETTINGS',
+    settings: { theme: next }
+  });
 });
 
 btnResetStyle.addEventListener('click', () => {
@@ -1737,9 +1868,61 @@ function unprojectClientToImage(clientX, clientY) {
   };
 }
 
+function distToSegment(px, py, x1, y1, x2, y2) {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq === 0) return Math.hypot(px - x1, py - y1);
+  const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
+  return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+}
+
+function getAnnotationBounds(item) {
+  if (item.type === 'pen' && item.points?.length) {
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const p of item.points) {
+      minX = Math.min(minX, p.x);
+      minY = Math.min(minY, p.y);
+      maxX = Math.max(maxX, p.x);
+      maxY = Math.max(maxY, p.y);
+    }
+    return { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
+  }
+  if (item.type === 'text' && item.text) {
+    const fontSize = Math.max(14, Math.round(item.size * 5));
+    const estW = item.text.length * fontSize * 0.62;
+    return { x: item.x1, y: item.y1, w: estW, h: fontSize * 1.15 };
+  }
+  const minX = Math.min(item.x1, item.x2);
+  const minY = Math.min(item.y1, item.y2);
+  return { x: minX, y: minY, w: Math.abs(item.x2 - item.x1), h: Math.abs(item.y2 - item.y1) };
+}
+
+function hitTestAnnotation(px, py) {
+  const pad = Math.max(12, 12 * (captureData?.effectiveDpr || 1));
+  for (let i = annotations.length - 1; i >= 0; i--) {
+    const item = annotations[i];
+    if (item.type === 'arrow') {
+      if (distToSegment(px, py, item.x1, item.y1, item.x2, item.y2) <= pad) return i;
+    } else if (item.type === 'pen' && item.points?.length > 1) {
+      for (let j = 1; j < item.points.length; j++) {
+        const a = item.points[j - 1];
+        const b = item.points[j];
+        if (distToSegment(px, py, a.x, a.y, b.x, b.y) <= pad) return i;
+      }
+    } else {
+      const b = getAnnotationBounds(item);
+      if (px >= b.x - pad && px <= b.x + b.w + pad && py >= b.y - pad && py <= b.y + b.h + pad) {
+        return i;
+      }
+    }
+  }
+  return -1;
+}
+
 function drawAnnotationsOnImage(actx, dprScale) {
   const list = draftAnnotation ? [...annotations, draftAnnotation] : annotations;
-  for (const item of list) {
+  list.forEach((item, idx) => {
     actx.save();
     if (item.type === 'blur') {
       const rx = Math.max(0, Math.min(item.x1, item.x2));
@@ -1812,7 +1995,18 @@ function drawAnnotationsOnImage(actx, dprScale) {
       actx.fillText(item.text, item.x1, item.y1);
     }
     actx.restore();
-  }
+
+    if (canvasMode === 'edit' && activeAnnotateTool === 'select' && idx === selectedAnnotationIndex && !draftAnnotation) {
+      const b = getAnnotationBounds(item);
+      const selPad = Math.round(6 * dprScale);
+      actx.save();
+      actx.strokeStyle = '#38bdf8';
+      actx.lineWidth = Math.max(1.5, 1.5 * dprScale);
+      actx.setLineDash([Math.round(6 * dprScale), Math.round(4 * dprScale)]);
+      actx.strokeRect(b.x - selPad, b.y - selPad, b.w + selPad * 2, b.h + selPad * 2);
+      actx.restore();
+    }
+  });
 }
 
 function spawnInlineTextEditor(clientX, clientY, imgX, imgY) {
@@ -1913,8 +2107,14 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
     if (annotations.length > 0) {
       annotations.pop();
+      selectedAnnotationIndex = -1;
       renderCanvas();
     }
+  } else if ((e.key === 'Delete' || e.key === 'Backspace') && canvasMode === 'edit' && selectedAnnotationIndex !== -1) {
+    e.preventDefault();
+    annotations.splice(selectedAnnotationIndex, 1);
+    selectedAnnotationIndex = -1;
+    renderCanvas();
   }
 });
 

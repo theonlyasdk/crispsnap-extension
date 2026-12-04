@@ -31,6 +31,14 @@
     .canvas-stage.is-panning {
       cursor: grabbing;
     }
+    [data-bs-theme="light"] .canvas-stage {
+      background-color: #e2e8f0;
+      background-image:
+        linear-gradient(45deg, #cbd5e1 25%, transparent 25%),
+        linear-gradient(-45deg, #cbd5e1 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #cbd5e1 75%),
+        linear-gradient(-45deg, transparent 75%, #cbd5e1 75%);
+    }
     #preview-canvas {
       position: absolute;
       top: 0;
@@ -201,6 +209,11 @@
           <button type="button" class="btn btn-outline-secondary" id="btn-zoom-in" title="Zoom in">+</button>
         </div>
         <span class="small text-secondary" style="min-width: 58px; text-align: center;" id="zoom-readout">Fit</span>
+        <button type="button" class="btn btn-outline-secondary btn-sm" id="theme-toggle" title="Toggle Dark/Light theme">
+          <svg width="14" height="14" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M6 .278a.77.77 0 0 1 .08.858 7.2 7.2 0 0 0-.878 3.46c0 4.021 3.278 7.277 7.318 7.277q.792-.001 1.533-.16a.79.79 0 0 1 .81.316.73.73 0 0 1-.031.893A8.35 8.35 0 0 1 8.344 16C3.734 16 0 12.286 0 7.71 0 4.266 2.114 1.312 5.124.06A.75.75 0 0 1 6 .278"/>
+          </svg>
+        </button>
         <button type="button" class="btn btn-outline-secondary btn-sm" id="btn-copy">Copy</button>
         <button type="button" class="btn btn-primary btn-sm fw-medium" id="btn-download">Save</button>
       </div>
@@ -225,6 +238,12 @@
       <div class="annotate-bar d-none" id="annotate-bar">
         <div class="d-flex align-items-center gap-2 flex-nowrap">
           <div class="d-flex align-items-center gap-1" role="group" id="annotate-tool-group">
+            <button type="button" class="btn btn-outline-secondary btn-sm annotate-tool-btn" data-tool="select" title="Select &amp; Move annotations">
+              <svg width="13" height="13" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M14.082 2.182a.5.5 0 0 1 .103.557L8.528 15.467a.5.5 0 0 1-.917-.007L5.57 10.694.803 8.652a.5.5 0 0 1-.006-.916l12.728-5.657a.5.5 0 0 1 .556.103z"/>
+              </svg>
+              Move
+            </button>
             <button type="button" class="btn btn-primary btn-sm annotate-tool-btn" data-tool="arrow" title="Arrow">
               <svg width="13" height="13" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
                 <path fill-rule="evenodd" d="M14 2.5a.5.5 0 0 0-.5-.5h-6a.5.5 0 0 0 0 1h4.793L2.146 13.146a.5.5 0 0 0 .708.708L13 3.707V8.5a.5.5 0 0 0 1 0z"/>
@@ -281,7 +300,11 @@
       <div class="mb-3">
         <div class="d-flex align-items-center justify-content-between mb-1">
           <label class="section-label text-secondary" for="preset-select">Preset</label>
-          <button type="button" class="btn btn-link btn-sm text-secondary text-decoration-none p-0" style="font-size: 0.75rem;" id="btn-reset-style">Reset</button>
+          <div class="d-flex align-items-center gap-2">
+            <button type="button" class="btn btn-link btn-sm text-primary text-decoration-none p-0" style="font-size: 0.75rem;" id="btn-save-preset">+ Save</button>
+            <button type="button" class="btn btn-link btn-sm text-danger text-decoration-none p-0 d-none" style="font-size: 0.75rem;" id="btn-delete-preset">Delete</button>
+            <button type="button" class="btn btn-link btn-sm text-secondary text-decoration-none p-0" style="font-size: 0.75rem;" id="btn-reset-style">Reset</button>
+          </div>
         </div>
         <div class="input-group input-group-sm">
           <button class="btn btn-outline-secondary" type="button" id="preset-prev" title="Previous preset">‹</button>
@@ -296,9 +319,15 @@
             <option value="noir">Noir Carbon</option>
             <option value="sunset-tilt">Sunset Pop</option>
             <option value="win11">Windows 11 Dark</option>
+            <optgroup label="Saved Presets" id="custom-presets-group" class="d-none"></optgroup>
             <option value="custom" hidden>Custom</option>
           </select>
           <button class="btn btn-outline-secondary" type="button" id="preset-next" title="Next preset">›</button>
+        </div>
+        <div class="input-group input-group-sm mt-2 d-none" id="save-preset-row">
+          <input type="text" class="form-control" id="preset-name-input" placeholder="Preset name…">
+          <button class="btn btn-primary" type="button" id="btn-confirm-save-preset">Save</button>
+          <button class="btn btn-outline-secondary" type="button" id="btn-cancel-save-preset">×</button>
         </div>
       </div>
 
