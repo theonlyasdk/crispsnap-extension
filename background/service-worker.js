@@ -7,6 +7,7 @@ const DEFAULT_SETTINGS = {
   quality: 95,
   padding: 0,
   instantCapture: false,
+  lerpHighlight: true,
   theme: 'dark'
 };
 
@@ -50,22 +51,52 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+let cachedTokensCss = null;
+
+async function getShadowTokensCss() {
+  if (cachedTokensCss) return cachedTokensCss;
+  const url = chrome.runtime.getURL('shared/design-tokens.css');
+  const res = await fetch(url);
+  const css = await res.text();
+  const fontBase = chrome.runtime.getURL('assets/fonts/');
+  cachedTokensCss = css.replace(/\.\.\/assets\/fonts\//g, fontBase);
+  return cachedTokensCss;
+}
+
 async function injectAndStartPicker(tab, mode = 'element') {
   if (!tab?.id || isRestrictedUrl(tab.url)) {
     throw new Error('CrispSnap cannot run on browser system pages or the Chrome Web Store.');
   }
 
-  const settings = await getSettings();
+  const [settings, tokensCss] = await Promise.all([
+    getSettings(),
+    getShadowTokensCss().catch(() => '')
+  ]);
 
   await chrome.scripting.executeScript({
     target: { tabId: tab.id },
     files: ['content/selector.js']
   });
 
-  await chrome.tabs.sendMessage(tab.id, {
+  const response = await chrome.tabs.sendMessage(tab.id, {
     type: 'CRISP_START_PICKER',
     mode,
-    settings
+    settings,
+    tokensCss
+  });
+
+  if (response && response.ok === false) {
+    throw new Error(response.error || 'Could not start element picker.');
+  }
+}
+
+function ensureContextMenu() {
+  chrome.contextMenus.removeAll(() => {
+    chrome.contextMenus.create({
+      id: 'crisp-capture-element',
+      title: 'Capture element',
+      contexts: ['page', 'selection', 'image', 'link', 'video']
+    });
   });
 }
 
@@ -83,30 +114,32 @@ chrome.commands.onCommand.addListener(async (command) => {
 });
 
 // Right-click context menu registration & handler
-chrome.runtime.onInstalled.addListener(() => {
-  chrome.contextMenus.create({
-    id: 'crisp-capture-element',
-    title: 'Capture element',
-    contexts: ['page', 'selection', 'image', 'link', 'video']
-  });
-});
+chrome.runtime.onInstalled.addListener(ensureContextMenu);
+chrome.runtime.onStartup.addListener(ensureContextMenu);
 
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
-  if (info.menuItemId !== 'crisp-capture-element' || !tab) return;
+  if (info.menuItemId !== 'crisp-capture-element') return;
   try {
-    await injectAndStartPicker(tab, 'element');
+    let targetTab = tab;
+    if (!targetTab?.id) {
+      [targetTab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    }
+    if (!targetTab?.id) return;
+    await injectAndStartPicker(targetTab, 'element');
   } catch (err) {
     console.warn('CrispSnap context menu error:', err);
-    await chrome.action.setBadgeText({ text: '!', tabId: tab.id });
-    await chrome.action.setBadgeBackgroundColor({ color: '#dc3545', tabId: tab.id });
-    setTimeout(() => {
-      chrome.action.setBadgeText({ text: '', tabId: tab.id }).catch(() => {});
-    }, 2000);
+    if (tab?.id) {
+      await chrome.action.setBadgeText({ text: '!', tabId: tab.id }).catch(() => {});
+      await chrome.action.setBadgeBackgroundColor({ color: '#dc3545', tabId: tab.id }).catch(() => {});
+      setTimeout(() => {
+        chrome.action.setBadgeText({ text: '', tabId: tab.id }).catch(() => {});
+      }, 2000);
+    }
   }
 });
 
 // Capture via Chrome DevTools Protocol using native clip.scale (avoids Viz surface tiling)
-async function captureWithDebugger({ tabId, rect, fullPage, nativeDpr, targetDpr, format, quality, beyondViewport = false }) {
+async function captureWithDebugger({ tabId, rect, viewport, padding = 0, fullPage, nativeDpr, targetDpr, format, quality, beyondViewport = false }) {
   const target = { tabId };
   let attached = false;
 
@@ -114,25 +147,113 @@ async function captureWithDebugger({ tabId, rect, fullPage, nativeDpr, targetDpr
     await chrome.debugger.attach(target, '1.3');
     attached = true;
 
-    // Wait for Chrome's "started debugging" infobar resize animation to finish and
-    // two compositor frames to settle so CopyOutputRequest never samples a stale surface.
-    await sleep(500);
+    const preIh = viewport?.height || 0;
+    const pad = Number(padding) || 0;
+    let liveRect = rect;
+    let vv = null;
+    let detectedDpr = nativeDpr > 0 ? nativeDpr : 1;
+
+    // Wait for Chrome's "started debugging" infobar resize animation to genuinely finish
+    // and both layout metrics + element rect to stay identical for 3 consecutive checks.
     try {
+      const startTime = Date.now();
+      let prevSig = '';
+      let stableCount = 0;
+
+      while (Date.now() - startTime < 1800) {
+        const [lmRes, evalRes] = await Promise.all([
+          chrome.debugger.sendCommand(target, 'Page.getLayoutMetrics').catch(() => null),
+          chrome.debugger.sendCommand(target, 'Runtime.evaluate', {
+            expression: `(() => {
+              const el = document.querySelector('[data-crisp-snap-target="1"]');
+              const r = el ? el.getBoundingClientRect() : null;
+              return {
+                dpr: window.devicePixelRatio || 1,
+                hasEl: Boolean(r),
+                left: r ? r.left : null,
+                top: r ? r.top : null,
+                width: r ? r.width : null,
+                height: r ? r.height : null
+              };
+            })()`,
+            returnByValue: true
+          })
+        ]);
+
+        vv = lmRes?.cssVisualViewport || vv;
+        const v = evalRes?.result?.value;
+        if (v?.dpr > 0) detectedDpr = v.dpr;
+
+        const ch = vv ? Math.round(vv.clientHeight) : 0;
+        const cw = vv ? Math.round(vv.clientWidth) : 0;
+        const elSig = v?.hasEl ? `${v.top.toFixed(1)}|${v.left.toFixed(1)}|${v.width.toFixed(1)}|${v.height.toFixed(1)}` : 'noel';
+        const sig = `${cw}x${ch}|${elSig}`;
+        const elapsed = Date.now() - startTime;
+        const resized = preIh > 0 && ch > 0 && Math.abs(ch - preIh) >= 2;
+
+        if (sig === prevSig) {
+          stableCount++;
+          if (stableCount >= 3 && (resized || elapsed >= 700)) break;
+        } else {
+          stableCount = 0;
+          prevSig = sig;
+        }
+
+        await sleep(80);
+      }
+
+      // Force synchronous layout flush + 3 compositor frames so painted surface matches DOM rect
       await chrome.debugger.sendCommand(target, 'Runtime.evaluate', {
-        expression: 'new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))',
+        expression: 'void document.body?.offsetHeight; new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))))',
         awaitPromise: true
       });
+
+      // Final exact read immediately before capture
+      const [finalLm, finalEval] = await Promise.all([
+        chrome.debugger.sendCommand(target, 'Page.getLayoutMetrics').catch(() => null),
+        chrome.debugger.sendCommand(target, 'Runtime.evaluate', {
+          expression: `(() => {
+            const el = document.querySelector('[data-crisp-snap-target="1"]');
+            const r = el ? el.getBoundingClientRect() : null;
+            return {
+              sx: window.scrollX,
+              sy: window.scrollY,
+              dpr: window.devicePixelRatio || 1,
+              hasEl: Boolean(r),
+              left: r ? r.left : null,
+              top: r ? r.top : null,
+              width: r ? r.width : null,
+              height: r ? r.height : null
+            };
+          })()`,
+          returnByValue: true
+        })
+      ]);
+
+      const finalVv = finalLm?.cssVisualViewport || vv;
+      const finalV = finalEval?.result?.value;
+      if (finalV?.dpr > 0) detectedDpr = finalV.dpr;
+
+      if (!fullPage && finalV?.hasEl && finalV.width >= 1 && finalV.height >= 1) {
+        const pageX = finalVv ? finalVv.pageX : finalV.sx;
+        const pageY = finalVv ? finalVv.pageY : finalV.sy;
+        liveRect = {
+          x: Math.max(0, finalV.left + pageX - pad),
+          y: Math.max(0, finalV.top + pageY - pad),
+          width: Math.max(1, finalV.width + pad * 2),
+          height: Math.max(1, finalV.height + pad * 2)
+        };
+      }
     } catch {
-      // Fallback if page restricts script eval
+      // Fallback to original rect if eval fails on a restricted document
     }
 
     const mime = format === 'jpeg' ? 'image/jpeg' : format === 'webp' ? 'image/webp' : 'image/png';
-    const baseDpr = nativeDpr > 0 ? nativeDpr : 1;
-    const clipScale = Math.max(0.25, targetDpr / baseDpr);
+    const clipScale = Math.max(0.25, targetDpr / detectedDpr);
 
     const params = {
       format,
-      captureBeyondViewport: beyondViewport,
+      captureBeyondViewport: true,
       fromSurface: true
     };
 
@@ -141,25 +262,28 @@ async function captureWithDebugger({ tabId, rect, fullPage, nativeDpr, targetDpr
     }
 
     if (fullPage) {
-      params.captureBeyondViewport = true;
       params.clip = {
         x: 0,
         y: 0,
-        width: Math.max(1, rect.width),
-        height: Math.max(1, rect.height),
+        width: Math.max(1, liveRect.width),
+        height: Math.max(1, liveRect.height),
         scale: clipScale
       };
-    } else if (rect) {
+    } else if (liveRect) {
       params.clip = {
-        x: Math.max(0, rect.x),
-        y: Math.max(0, rect.y),
-        width: Math.max(1, rect.width),
-        height: Math.max(1, rect.height),
+        x: Math.max(0, liveRect.x),
+        y: Math.max(0, liveRect.y),
+        width: Math.max(1, liveRect.width),
+        height: Math.max(1, liveRect.height),
         scale: clipScale
       };
     }
 
     const result = await chrome.debugger.sendCommand(target, 'Page.captureScreenshot', params);
+    // Detach immediately so Chrome dismisses the "started debugging" infobar right away
+    await chrome.debugger.detach(target).catch(() => {});
+    attached = false;
+
     return `data:${mime};base64,${result.data}`;
   } finally {
     if (attached) {
@@ -202,10 +326,12 @@ async function captureStandard({ tab, rect, viewport, nativeDpr, targetDpr, form
   if (fitsInViewport) {
     const dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'png' });
     const bitmap = await dataUrlToBitmap(dataUrl);
-    const sx = Math.max(0, Math.round(targetRect.viewportLeft * nativeDpr));
-    const sy = Math.max(0, Math.round(targetRect.viewportTop * nativeDpr));
-    const sw = Math.min(bitmap.width - sx, Math.max(1, Math.round(targetRect.width * nativeDpr)));
-    const sh = Math.min(bitmap.height - sy, Math.max(1, Math.round(targetRect.height * nativeDpr)));
+    const scaleX = viewport.width > 0 ? bitmap.width / viewport.width : nativeDpr;
+    const scaleY = viewport.height > 0 ? bitmap.height / viewport.height : nativeDpr;
+    const sx = Math.max(0, Math.round(targetRect.viewportLeft * scaleX));
+    const sy = Math.max(0, Math.round(targetRect.viewportTop * scaleY));
+    const sw = Math.min(bitmap.width - sx, Math.max(1, Math.round(targetRect.width * scaleX)));
+    const sh = Math.min(bitmap.height - sy, Math.max(1, Math.round(targetRect.height * scaleY)));
 
     ctx.drawImage(bitmap, sx, sy, sw, sh, 0, 0, outWidth, outHeight);
     bitmap.close();
@@ -347,6 +473,7 @@ async function saveCaptureRecord(capture) {
   // Clean up any legacy large blobs from chrome.storage.local and keep only tiny metadata
   await chrome.storage.local.remove(['lastCapture', 'recentCaptures']);
   await chrome.storage.local.set({
+    lastOpenedCaptureId: capture.id,
     lastCaptureMeta: {
       id: capture.id,
       selector: capture.selector,
@@ -421,6 +548,8 @@ async function handleCaptureRequest(payload, tab) {
       dataUrl = await captureWithDebugger({
         tabId: tab.id,
         rect: clampedRect,
+        viewport: payload.viewport,
+        padding: payload.padding || 0,
         fullPage: Boolean(payload.fullPage),
         nativeDpr,
         targetDpr: effectiveDpr,

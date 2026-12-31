@@ -4,14 +4,166 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>CrispSnap Studio</title>
-  <link rel="stylesheet" href="../vendor/bootstrap/bootstrap.min.css">
+  <link rel="stylesheet" href="../shared/design-tokens.css">
   <style>
     html, body {
       height: 100%;
+      overflow: hidden;
     }
+    body {
+      display: flex;
+      flex-direction: column;
+      background-color: var(--bg-page);
+    }
+
+    /* Navbar */
+    .studio-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--sp-3);
+      min-height: 48px;
+      padding: var(--sp-2) var(--sp-3);
+      background-color: var(--bg-surface);
+      border-bottom: 1px solid var(--border-line);
+      flex-shrink: 0;
+    }
+    .nav-group {
+      display: flex;
+      align-items: center;
+      gap: var(--sp-2);
+      min-width: 0;
+    }
+    .nav-left {
+      display: flex;
+      align-items: center;
+      gap: var(--sp-3);
+      min-width: 0;
+    }
+    .brand {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      gap: var(--sp-2);
+      flex-shrink: 0;
+      min-height: 32px;
+      padding: 0 10px;
+      border: 0;
+      border-radius: var(--r-inner);
+      background: transparent;
+      font-family: var(--font-sans);
+      cursor: pointer;
+      user-select: none;
+      transition: none;
+    }
+    .brand:hover {
+      background-color: var(--bg-elevated);
+    }
+    .brand:active {
+      filter: var(--press-filter);
+    }
+    .brand:focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+    .credit-hero {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      padding: var(--sp-4) var(--sp-2) var(--sp-3);
+      gap: var(--sp-2);
+    }
+    .credit-hero-icon {
+      display: block;
+      width: 56px;
+      height: 56px;
+      border-radius: 14px;
+      margin-bottom: var(--sp-1);
+    }
+    .credit-hero-title {
+      font-family: var(--font-sans);
+      font-size: 22px;
+      font-weight: 700;
+      line-height: 1.15;
+      color: var(--text-primary);
+    }
+    .credit-hero-version {
+      font-family: var(--font-sans);
+      font-variant-numeric: tabular-nums;
+      font-size: var(--fs-sm);
+      color: var(--text-secondary);
+      line-height: 1.2;
+    }
+    .credit-row {
+      display: flex;
+      align-items: center;
+      gap: var(--sp-3);
+    }
+    .credit-avatar {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background-color: var(--fill-accent);
+      color: var(--text-on-accent);
+      font-family: var(--font-sans);
+      font-size: var(--fs-base);
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .credit-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+    .credit-name {
+      font-size: var(--fs-base);
+      font-weight: 700;
+      color: var(--text-primary);
+      line-height: 1.2;
+    }
+    .credit-sub {
+      font-size: var(--fs-sm);
+      color: var(--text-secondary);
+    }
+    .brand img {
+      display: block;
+      width: 20px;
+      height: 20px;
+      border-radius: 4px;
+    }
+    .brand-name {
+      font-family: var(--font-sans);
+      font-size: var(--fs-base);
+      font-weight: 700;
+      line-height: 1;
+      color: var(--text-primary);
+    }
+    .meta-summary {
+      font-size: var(--fs-sm);
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .zoom-readout {
+      min-width: 68px;
+      text-align: center;
+      font-size: var(--fs-sm);
+      color: var(--text-secondary);
+    }
+
+    /* Main workspace */
     .studio-layout {
-      height: calc(100vh - 53px);
+      display: flex;
+      flex: 1 1 auto;
+      min-height: 0;
     }
+
     .canvas-stage {
       flex: 1 1 auto;
       position: relative;
@@ -19,92 +171,243 @@
       cursor: grab;
       user-select: none;
       touch-action: none;
-      background-color: #16191f;
+      background-color: var(--stage-a);
       background-image:
-        linear-gradient(45deg, #1f242d 25%, transparent 25%),
-        linear-gradient(-45deg, #1f242d 25%, transparent 25%),
-        linear-gradient(45deg, transparent 75%, #1f242d 75%),
-        linear-gradient(-45deg, transparent 75%, #1f242d 75%);
+        linear-gradient(45deg, var(--stage-b) 25%, transparent 25%),
+        linear-gradient(-45deg, var(--stage-b) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, var(--stage-b) 75%),
+        linear-gradient(-45deg, transparent 75%, var(--stage-b) 75%);
       background-size: 24px 24px;
       background-position: 0 0, 0 12px, 12px -12px, -12px 0;
     }
     .canvas-stage.is-panning {
       cursor: grabbing;
     }
-    [data-bs-theme="light"] .canvas-stage {
-      background-color: #e2e8f0;
-      background-image:
-        linear-gradient(45deg, #cbd5e1 25%, transparent 25%),
-        linear-gradient(-45deg, #cbd5e1 25%, transparent 25%),
-        linear-gradient(45deg, transparent 75%, #cbd5e1 75%),
-        linear-gradient(-45deg, transparent 75%, #cbd5e1 75%);
+    .canvas-stage.mode-edit {
+      cursor: crosshair;
     }
+    .canvas-stage.mode-gizmo {
+      cursor: default;
+    }
+
     #preview-canvas {
       position: absolute;
       top: 0;
       left: 0;
       transform-origin: 0 0;
-      will-change: transform;
     }
-    .studio-sidebar {
-      width: 312px;
+
+    /* Empty state centered via flex (no translate half-pixel offset) */
+    .empty-state-wrap {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: var(--sp-1);
+      padding: var(--sp-4);
+      text-align: center;
+      color: var(--text-secondary);
+      pointer-events: none;
+    }
+    .empty-state-title {
+      font-size: var(--fs-base);
+      color: var(--text-primary);
+    }
+    .empty-state-sub {
+      font-size: var(--fs-sm);
+    }
+    .empty-illus {
+      width: 168px;
+      height: 120px;
+      color: var(--text-secondary);
+      margin-bottom: var(--sp-2);
+    }
+    .empty-kbd {
+      display: inline-block;
+      padding: 1px 6px;
+      border: 1px solid var(--border-line);
+      border-radius: 4px;
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: var(--fs-sm);
+    }
+
+    /* Floating Annotation Dock (no blur, no pill, flex centered) */
+    .annotate-wrap {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: var(--sp-4);
+      display: flex;
+      justify-content: center;
+      pointer-events: none;
+      z-index: 6;
+    }
+    .annotate-bar {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: center;
+      max-width: calc(100% - 24px);
+      gap: var(--sp-2);
+      padding: var(--sp-1);
+      border: 1px solid var(--border-line);
+      border-radius: var(--r-outer-sm); /* 6 inner + 4 pad */
+      background-color: var(--bg-surface);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+    .annotate-sep {
+      width: 1px;
+      height: 20px;
+      background-color: var(--border-line);
       flex-shrink: 0;
     }
-    .section-label {
-      font-size: 0.8rem;
-      font-weight: 600;
-    }
-    .bg-swatch {
-      width: 26px;
-      height: 26px;
-      border-radius: 6px;
-      border: 2px solid rgba(255, 255, 255, 0.12);
-      cursor: pointer;
+    .annotate-color-dot {
+      appearance: none;
+      width: 24px;
+      height: 24px;
       padding: 0;
-      transition: transform 0.1s ease, border-color 0.1s ease;
-    }
-    .bg-swatch:hover {
-      transform: scale(1.08);
-    }
-    .bg-swatch.active {
-      border-color: #0d6efd;
-      box-shadow: 0 0 0 2px rgba(13, 110, 253, 0.4);
-    }
-    .bg-none {
-      background: repeating-conic-gradient(#495057 0% 25%, #212529 0% 50%) 50% / 10px 10px;
-    }
-    .bg-white-swatch { background: #ffffff; }
-    .bg-soft-swatch { background: #e2e8f0; }
-    .bg-dark-swatch { background: #0f172a; }
-    .bg-carbon-swatch { background: linear-gradient(135deg, #1e293b, #090d16); }
-    .bg-indigo-swatch { background: linear-gradient(135deg, #4f46e5, #06b6d4); }
-    .bg-sunset-swatch { background: linear-gradient(135deg, #f97316, #ec4899); }
-    .bg-emerald-swatch { background: linear-gradient(135deg, #10b981, #3b82f6); }
-    .bg-aurora-swatch { background: linear-gradient(135deg, #7c3aed, #ec4899 52%, #06b6d4); }
-    .bg-peach-swatch { background: linear-gradient(135deg, #fde68a, #fca5a5 55%, #c4b5fd); }
-    .bg-lavender-swatch { background: linear-gradient(135deg, #a855f7, #6366f1); }
-    .bg-gold-swatch { background: linear-gradient(135deg, #f59e0b, #ef4444); }
-    .bg-blur-swatch {
-      background:
-        radial-gradient(circle at 30% 35%, rgba(56, 189, 248, 0.9), transparent 55%),
-        radial-gradient(circle at 75% 65%, rgba(236, 72, 153, 0.9), transparent 55%),
-        #1e293b;
-      position: relative;
+      border: 1px solid var(--border-line);
+      border-radius: var(--r-inner);
+      background: transparent;
+      cursor: pointer;
       overflow: hidden;
     }
-    .bg-blur-swatch::after {
-      content: "";
+    .annotate-color-dot::-webkit-color-swatch-wrapper {
+      padding: 0;
+    }
+    .annotate-color-dot::-webkit-color-swatch {
+      border: 0;
+    }
+    .annotate-color-dot:hover {
+      filter: var(--hover-filter);
+    }
+    .annotate-color-dot:active {
+      filter: var(--press-filter);
+    }
+    .annotate-color-dot:focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+    .cs-inline-text {
       position: absolute;
-      inset: 5px;
-      border-radius: 3px;
-      border: 1.5px solid rgba(255, 255, 255, 0.85);
-      background: rgba(15, 23, 42, 0.35);
+      z-index: 20;
+      min-width: 200px;
+      padding: 6px 10px;
+      border: 1px solid var(--fill-accent);
+      border-radius: var(--r-inner);
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: var(--fs-base);
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 1px;
     }
-    .history-thumb {
-      height: 150px;
-      object-fit: contain;
-      background: #16191f;
+
+    /* Mobile-editor style Crop Overlay (rule-of-thirds grid + 8 corner/side handles) */
+    .crop-overlay {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 6;
     }
+    .crop-rect {
+      position: absolute;
+      border: 2px solid #ffffff;
+      box-shadow: 0 0 0 9999px rgba(14, 19, 22, 0.64);
+      pointer-events: auto;
+      cursor: move;
+      touch-action: none;
+    }
+    .crop-grid {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+    .crop-grid-v1,
+    .crop-grid-v2,
+    .crop-grid-h1,
+    .crop-grid-h2 {
+      position: absolute;
+      background-color: rgba(255, 255, 255, 0.45);
+    }
+    .crop-grid-v1 { top: 0; bottom: 0; left: 33.3333%; width: 1px; }
+    .crop-grid-v2 { top: 0; bottom: 0; left: 66.6667%; width: 1px; }
+    .crop-grid-h1 { left: 0; right: 0; top: 33.3333%; height: 1px; }
+    .crop-grid-h2 { left: 0; right: 0; top: 66.6667%; height: 1px; }
+
+    .crop-handle {
+      position: absolute;
+      pointer-events: auto;
+      box-sizing: border-box;
+    }
+    /* Corner L-bracket handles */
+    .crop-handle[data-handle="nw"] {
+      left: -3px; top: -3px; width: 20px; height: 20px;
+      border-top: 4px solid #ffffff; border-left: 4px solid #ffffff;
+      cursor: nwse-resize;
+    }
+    .crop-handle[data-handle="ne"] {
+      right: -3px; top: -3px; width: 20px; height: 20px;
+      border-top: 4px solid #ffffff; border-right: 4px solid #ffffff;
+      cursor: nesw-resize;
+    }
+    .crop-handle[data-handle="sw"] {
+      left: -3px; bottom: -3px; width: 20px; height: 20px;
+      border-bottom: 4px solid #ffffff; border-left: 4px solid #ffffff;
+      cursor: nesw-resize;
+    }
+    .crop-handle[data-handle="se"] {
+      right: -3px; bottom: -3px; width: 20px; height: 20px;
+      border-bottom: 4px solid #ffffff; border-right: 4px solid #ffffff;
+      cursor: nwse-resize;
+    }
+    /* Side bar handles */
+    .crop-handle[data-handle="n"] {
+      left: 50%; top: -4px; width: 28px; height: 12px;
+      margin-left: -14px;
+      border-top: 4px solid #ffffff;
+      cursor: ns-resize;
+    }
+    .crop-handle[data-handle="s"] {
+      left: 50%; bottom: -4px; width: 28px; height: 12px;
+      margin-left: -14px;
+      border-bottom: 4px solid #ffffff;
+      cursor: ns-resize;
+    }
+    .crop-handle[data-handle="w"] {
+      top: 50%; left: -4px; width: 12px; height: 28px;
+      margin-top: -14px;
+      border-left: 4px solid #ffffff;
+      cursor: ew-resize;
+    }
+    .crop-handle[data-handle="e"] {
+      top: 50%; right: -4px; width: 12px; height: 28px;
+      margin-top: -14px;
+      border-right: 4px solid #ffffff;
+      cursor: ew-resize;
+    }
+    .crop-handle:hover {
+      filter: brightness(90%);
+    }
+    .crop-handle:active {
+      filter: brightness(70%);
+    }
+    .canvas-stage.mode-crop {
+      cursor: default;
+    }
+    .canvas-stage.is-dragover {
+      outline: 2px dashed var(--fill-accent);
+      outline-offset: -4px;
+    }
+
+    /* Gizmo */
     .gizmo-overlay {
       position: absolute;
       inset: 0;
@@ -118,436 +421,1206 @@
       cursor: pointer;
     }
     .gizmo-handle:hover {
-      filter: brightness(1.25);
+      filter: brightness(115%);
     }
-    .annotate-bar {
+
+    /* Sidebar */
+    .studio-sidebar {
+      width: 312px;
+      flex-shrink: 0;
+      padding: var(--sp-3);
+      overflow-y: auto;
+      background-color: var(--bg-surface);
+      border-left: 1px solid var(--border-line);
+    }
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--sp-2);
+      margin-bottom: var(--sp-2);
+    }
+    .section-label {
+      font-size: var(--fs-sm);
+      font-weight: 700;
+      line-height: 1.2;
+      color: var(--text-primary);
+    }
+    .field-label {
+      display: block;
+      font-size: var(--fs-sm);
+      color: var(--text-secondary);
+      margin-bottom: var(--sp-1);
+    }
+    .range-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: var(--fs-sm);
+      color: var(--text-secondary);
+      margin-bottom: 2px;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: var(--sp-2);
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: var(--sp-2);
+    }
+    .stack-2 {
+      display: flex;
+      flex-direction: column;
+      gap: var(--sp-2);
+    }
+    .link-actions {
+      display: flex;
+      align-items: center;
+      gap: var(--sp-2);
+    }
+    .save-preset-row {
+      display: flex;
+      align-items: center;
+      gap: var(--sp-1);
+      margin-top: var(--sp-2);
+    }
+    .save-preset-row > .cs-input {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    /* Background Swatches (no scale on hover, crisp 1px border) */
+    .swatch-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--sp-2);
+      margin-bottom: var(--sp-2);
+    }
+    .bg-swatch {
+      width: 26px;
+      height: 26px;
+      padding: 0;
+      border: 1px solid var(--border-line);
+      border-radius: var(--r-inner);
+      cursor: pointer;
+      transition: none;
+    }
+    .bg-swatch:hover {
+      filter: var(--hover-filter);
+    }
+    .bg-swatch:active {
+      filter: var(--press-filter);
+    }
+    .bg-swatch:focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+    .bg-swatch.active {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+    .bg-none {
+      background: repeating-conic-gradient(#4c5d69 0% 25%, #232d33 0% 50%) 50% / 10px 10px;
+    }
+    .bg-white-swatch { background: #ffffff; }
+    .bg-soft-swatch { background: #e2e8f0; }
+    .bg-dark-swatch { background: #0f172a; }
+    .bg-carbon-swatch {
+      background:
+        radial-gradient(circle at 24% 28%, #1e6091 0%, transparent 64%),
+        radial-gradient(circle at 70% 22%, #38a3a5 0%, transparent 56%),
+        #0f2033;
+    }
+    .bg-indigo-swatch {
+      background:
+        radial-gradient(circle at 22% 24%, #0066ff 0%, transparent 64%),
+        radial-gradient(circle at 78% 76%, #00e5ff 0%, transparent 62%),
+        radial-gradient(circle at 75% 20%, #38bdf8 0%, transparent 50%),
+        #0047ff;
+    }
+    .bg-sunset-swatch {
+      background:
+        radial-gradient(circle at 22% 24%, #ff7b00 0%, transparent 64%),
+        radial-gradient(circle at 80% 72%, #ff006e 0%, transparent 62%),
+        radial-gradient(circle at 74% 20%, #ffd60a 0%, transparent 50%),
+        #ff3b6b;
+    }
+    .bg-emerald-swatch {
+      background:
+        radial-gradient(circle at 20% 24%, #00f59b 0%, transparent 64%),
+        radial-gradient(circle at 80% 74%, #00b4d8 0%, transparent 62%),
+        radial-gradient(circle at 72% 20%, #72efdd 0%, transparent 48%),
+        #007a5e;
+    }
+    .bg-aurora-swatch {
+      background:
+        radial-gradient(circle at 18% 24%, #00f5d4 0%, transparent 62%),
+        radial-gradient(circle at 82% 26%, #ff2e93 0%, transparent 60%),
+        radial-gradient(circle at 52% 82%, #6c5ce7 0%, transparent 62%),
+        #2b1392;
+    }
+    .bg-peach-swatch {
+      background:
+        radial-gradient(circle at 20% 24%, #ff6f61 0%, transparent 64%),
+        radial-gradient(circle at 80% 28%, #ff8fab 0%, transparent 60%),
+        radial-gradient(circle at 50% 82%, #ffd166 0%, transparent 62%),
+        #ff9e7d;
+    }
+    .bg-lavender-swatch {
+      background:
+        radial-gradient(circle at 22% 26%, #b5179e 0%, transparent 64%),
+        radial-gradient(circle at 80% 70%, #4361ee 0%, transparent 62%),
+        radial-gradient(circle at 74% 20%, #ff49db 0%, transparent 50%),
+        #6a00f4;
+    }
+    .bg-gold-swatch {
+      background:
+        radial-gradient(circle at 22% 22%, #ffbe0b 0%, transparent 64%),
+        radial-gradient(circle at 80% 74%, #ff0038 0%, transparent 62%),
+        radial-gradient(circle at 74% 24%, #ffea00 0%, transparent 50%),
+        #d9480f;
+    }
+    .bg-cobalt-swatch {
+      background:
+        radial-gradient(circle at 24% 28%, #00c6ff 0%, transparent 62%),
+        radial-gradient(circle at 78% 68%, #00e6a8 0%, transparent 62%),
+        radial-gradient(circle at 64% 20%, #70f3ff 0%, transparent 46%),
+        #0050d4;
+    }
+    .bg-moss-swatch {
+      background:
+        radial-gradient(circle at 20% 26%, #84cc16 0%, transparent 64%),
+        radial-gradient(circle at 80% 72%, #facc15 0%, transparent 60%),
+        radial-gradient(circle at 72% 22%, #22c55e 0%, transparent 50%),
+        #15803d;
+    }
+    .bg-blur-swatch {
+      background:
+        radial-gradient(circle at 30% 35%, rgba(56, 189, 248, 0.9), transparent 55%),
+        radial-gradient(circle at 75% 65%, rgba(236, 72, 153, 0.9), transparent 55%),
+        #1e293b;
+      position: relative;
+      overflow: hidden;
+    }
+    .bg-blur-swatch::after {
+      content: "";
       position: absolute;
-      bottom: 18px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 6;
-      background: rgba(20, 23, 30, 0.86);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      border-radius: 999px;
-      padding: 6px 12px;
-      backdrop-filter: blur(16px);
-      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5);
+      inset: 5px;
+      border-radius: 3px;
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      background: rgba(15, 23, 42, 0.35);
     }
-    .annotate-tool-btn {
-      border-radius: 999px !important;
-      padding: 5px 10px;
-      font-size: 0.78rem;
+
+    /* Meta footer */
+    .meta-footer {
+      padding-top: var(--sp-3);
+      border-top: 1px solid var(--border-line);
+      display: flex;
+      flex-direction: column;
+      gap: var(--sp-1);
+    }
+    .meta-link {
+      font-size: var(--fs-sm);
+      color: var(--fill-accent);
+      text-decoration: none;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    [data-bs-theme="light"] .meta-link {
+      color: #0e5f87;
+    }
+    .truncate {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* History View */
+    .history-view {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      padding: var(--sp-4);
+    }
+    .history-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: var(--sp-3);
+      max-width: 1280px;
+      margin: 0 auto;
+    }
+    .history-card {
+      display: flex;
+      flex-direction: column;
+      border: 1px solid var(--border-line);
+      border-radius: var(--r-outer-md); /* 6 inner + 8 pad */
+      background-color: var(--bg-surface);
+      padding: var(--sp-2);
+      gap: var(--sp-2);
+    }
+    .history-thumb {
+      display: block;
+      width: 100%;
+      height: 150px;
+      object-fit: contain;
+      background-color: var(--stage-a);
+      border-radius: var(--r-inner);
+    }
+    .history-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+    .history-title {
+      font-size: var(--fs-sm);
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .history-sub {
+      font-size: var(--fs-sm);
+      color: var(--text-secondary);
+    }
+    .history-actions {
+      display: flex;
+      gap: var(--sp-1);
+    }
+    .history-actions > .flex-1 {
+      flex: 1 1 auto;
+    }
+    .history-empty {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: var(--sp-8) var(--sp-4);
+      gap: var(--sp-2);
+      text-align: center;
+      color: var(--text-secondary);
+    }
+
+    /* Toast */
+    .toast-host {
+      position: fixed;
+      right: var(--sp-4);
+      bottom: var(--sp-4);
+      z-index: 1000;
+      pointer-events: none;
+    }
+    .studio-toast {
       display: inline-flex;
       align-items: center;
-      gap: 5px;
-      border: none;
+      gap: var(--sp-2);
+      padding: var(--sp-2) var(--sp-3);
+      border-radius: var(--r-inner);
+      background-color: var(--fill-success);
+      color: var(--text-on-success);
+      font-size: var(--fs-sm);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+      pointer-events: auto;
     }
-    .annotate-color-dot {
-      width: 22px;
-      height: 22px;
-      border-radius: 50%;
-      padding: 0;
-      border: 2px solid rgba(255, 255, 255, 0.35);
+    .studio-toast.is-danger {
+      background-color: var(--fill-danger);
+      color: var(--text-on-danger);
+    }
+    .studio-toast.is-warning {
+      background-color: var(--fill-warning);
+      color: var(--text-on-warning);
+    }
+
+    /* Caption Editor Dialog */
+    .caption-dialog-scrim {
+      position: fixed;
+      inset: 0;
+      z-index: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background-color: rgba(14, 19, 22, 0.42);
+    }
+    .caption-dialog {
+      width: 420px;
+      max-width: calc(100vw - 32px);
+      max-height: calc(100vh - 48px);
+      display: flex;
+      flex-direction: column;
+      border: 1px solid var(--border-line);
+      border-radius: var(--r-outer-md);
+      background-color: var(--bg-surface);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
       overflow: hidden;
-      cursor: pointer;
     }
-    .annotate-color-dot::-webkit-color-swatch-wrapper {
-      padding: 0;
+    .caption-dialog-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: var(--sp-2) var(--sp-3);
+      background-color: var(--bg-elevated);
+      border-bottom: 1px solid var(--border-line);
     }
-    .annotate-color-dot::-webkit-color-swatch {
-      border: none;
-      border-radius: 50%;
+    .caption-dialog-body {
+      padding: var(--sp-3);
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: var(--sp-3);
     }
-    .cs-inline-text {
-      background: rgba(15, 23, 42, 0.92);
-      color: #f8fafc;
-      border: 1.5px solid #3b82f6;
-      border-radius: 8px;
-      padding: 5px 10px;
-      font-size: 13px;
-      min-width: 190px;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
-      outline: none;
+    .caption-dialog-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--sp-2);
+      padding: var(--sp-2) var(--sp-3);
+      border-top: 1px solid var(--border-line);
+      background-color: var(--bg-elevated);
     }
-    .canvas-stage.mode-edit {
-      cursor: crosshair;
+    .pos-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 2px;
     }
-    .canvas-stage.mode-gizmo {
-      cursor: default;
+    .color-row {
+      display: flex;
+      align-items: center;
+      gap: var(--sp-2);
     }
   </style>
 </head>
-<body class="bg-body d-flex flex-column overflow-hidden">
+<body>
   <!-- Navbar -->
-  <nav class="navbar bg-body-tertiary border-bottom border-secondary-subtle px-3 py-2">
-    <div class="container-fluid px-0">
-      <div class="d-flex align-items-center gap-3">
-        <div class="d-flex align-items-center gap-2">
-          <img src="../icons/icon-48.png" alt="CrispSnap" width="20" height="20" class="rounded">
-          <span class="fw-semibold">CrispSnap</span>
-        </div>
+  <nav class="studio-nav">
+    <div class="nav-left">
+      <button type="button" class="brand" id="btn-open-credits" data-tooltip="About CrispSnap and credits">
+        <img src="../icons/icon-48.png" alt="CrispSnap logo" width="20" height="20">
+        <span class="brand-name">CrispSnap</span>
+      </button>
 
-        <div class="btn-group btn-group-sm" role="group" aria-label="Studio views">
-          <button type="button" class="btn btn-primary" id="tab-studio">Studio</button>
-          <button type="button" class="btn btn-outline-secondary" id="tab-history">History</button>
-        </div>
-
-        <span class="small text-secondary d-none d-md-inline" id="meta-summary">—</span>
+      <div class="cs-seg" role="group" aria-label="Studio views">
+        <button type="button" class="cs-btn cs-btn-sm cs-btn-accent" id="tab-studio" data-tooltip="Open active editor">
+          <svg class="cs-icon cs-icon-sm" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+            <path d="M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40Zm-60,48a16,16,0,1,1-16,16A16,16,0,0,1,156,88ZM40,200V164l52-52,44,44,28-28,52,52v20Z"/>
+          </svg>
+          Studio
+        </button>
+        <button type="button" class="cs-btn cs-btn-sm" id="tab-history" data-tooltip="Browse saved captures">
+          <svg class="cs-icon cs-icon-sm" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+            <path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm56,112H128a8,8,0,0,1-8-8V72a8,8,0,0,1,16,0v48h48a8,8,0,0,1,0,16Z"/>
+          </svg>
+          History
+        </button>
       </div>
 
-      <div class="d-flex align-items-center gap-2" id="studio-actions">
-        <div class="btn-group btn-group-sm" role="group" aria-label="Canvas tool">
-          <button type="button" class="btn btn-primary" id="tool-pan" title="Pan & Zoom (Hold Space)">Pan</button>
-          <button type="button" class="btn btn-outline-secondary" id="tool-gizmo" title="Interactive 3D Gizmo">3D Gizmo</button>
-          <button type="button" class="btn btn-outline-secondary" id="tool-edit" title="Edit / Annotate inside capture">Edit</button>
-        </div>
+      <span class="meta-summary cs-num" id="meta-summary">—</span>
+    </div>
 
-        <div class="btn-group btn-group-sm" role="group" aria-label="Zoom controls">
-          <button type="button" class="btn btn-outline-secondary" id="btn-zoom-out" title="Zoom out">−</button>
-          <button type="button" class="btn btn-primary" id="btn-zoom-fit" title="Fit to screen">Fit</button>
-          <button type="button" class="btn btn-outline-secondary" id="btn-zoom-100" title="100% (1:1)">100%</button>
-          <button type="button" class="btn btn-outline-secondary" id="btn-zoom-in" title="Zoom in">+</button>
-        </div>
-        <span class="small text-secondary" style="min-width: 58px; text-align: center;" id="zoom-readout">Fit</span>
-        <button type="button" class="btn btn-outline-secondary btn-sm" id="theme-toggle" title="Toggle Dark/Light theme">
-          <svg width="14" height="14" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
-            <path d="M6 .278a.77.77 0 0 1 .08.858 7.2 7.2 0 0 0-.878 3.46c0 4.021 3.278 7.277 7.318 7.277q.792-.001 1.533-.16a.79.79 0 0 1 .81.316.73.73 0 0 1-.031.893A8.35 8.35 0 0 1 8.344 16C3.734 16 0 12.286 0 7.71 0 4.266 2.114 1.312 5.124.06A.75.75 0 0 1 6 .278"/>
+    <div class="nav-group" id="studio-actions">
+      <div class="cs-seg" role="group" aria-label="Canvas tool">
+        <button type="button" class="cs-btn cs-btn-sm cs-btn-accent" id="tool-pan" data-tooltip="Pan and zoom (hold Space)">
+          <svg class="cs-icon cs-icon-sm" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+            <path d="M188,64a20,20,0,0,0-20,20V48a20,20,0,0,0-40,0V40a20,20,0,0,0-40,0V64a20,20,0,0,0-40,0v76a80,80,0,0,0,160,0V84A20,20,0,0,0,188,64Z"/>
+          </svg>
+          Pan
+        </button>
+        <button type="button" class="cs-btn cs-btn-sm" id="tool-gizmo" data-tooltip="Rotate in 3D on canvas">
+          <svg class="cs-icon cs-icon-sm" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+            <path d="M223.68,66.15,135.68,18a15.88,15.88,0,0,0-15.36,0l-88,48.17a16,16,0,0,0-8.32,14v95.64a16,16,0,0,0,8.32,14l88,48.17a15.88,15.88,0,0,0,15.36,0l88-48.17a16,16,0,0,0,8.32-14V80.18A16,16,0,0,0,223.68,66.15ZM128,32l80.34,44L128,120,47.66,76Z"/>
+          </svg>
+          3D
+        </button>
+        <button type="button" class="cs-btn cs-btn-sm" id="tool-crop" data-tooltip="Crop capture region">
+          <svg class="cs-icon cs-icon-sm" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M64,24V192H232"/>
+            <path d="M24,64H192V232"/>
+          </svg>
+          Crop
+        </button>
+        <button type="button" class="cs-btn cs-btn-sm" id="tool-edit" data-tooltip="Annotate capture">
+          <svg class="cs-icon cs-icon-sm" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+            <path d="M227.31,73.37,182.63,28.68a16,16,0,0,0-22.63,0L36.69,152A15.86,15.86,0,0,0,32,163.31V208a16,16,0,0,0,16,16H92.69A15.86,15.86,0,0,0,104,219.31L227.31,96a16,16,0,0,0,0-22.63Z"/>
+          </svg>
+          Edit
+        </button>
+      </div>
+
+      <div class="cs-seg" role="group" aria-label="History actions">
+        <button type="button" class="cs-btn cs-btn-sm cs-btn-icon" id="btn-studio-undo" disabled aria-label="Undo" data-tooltip="Undo (Ctrl+Z)">
+          <svg class="cs-icon cs-icon-sm" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="80 104 32 104 32 56"/>
+            <path d="M64,192a88,88,0,1,0-24-88l-8,0"/>
           </svg>
         </button>
-        <button type="button" class="btn btn-outline-secondary btn-sm" id="btn-copy">Copy</button>
-        <button type="button" class="btn btn-primary btn-sm fw-medium" id="btn-download">Save</button>
+        <button type="button" class="cs-btn cs-btn-sm cs-btn-icon" id="btn-studio-redo" disabled aria-label="Redo" data-tooltip="Redo (Ctrl+Shift+Z)">
+          <svg class="cs-icon cs-icon-sm" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="176 104 224 104 224 56"/>
+            <path d="M192,192a88,88,0,1,1,24-88l8,0"/>
+          </svg>
+        </button>
       </div>
 
-      <div class="d-flex align-items-center gap-2 d-none" id="history-actions">
-        <button type="button" class="btn btn-outline-danger btn-sm" id="btn-clear-history">Clear History</button>
+      <div class="cs-seg" role="group" aria-label="Zoom controls">
+        <button type="button" class="cs-btn cs-btn-sm cs-btn-icon" id="btn-zoom-out" aria-label="Zoom out" data-tooltip="Zoom out (-)">
+          <svg class="cs-icon cs-icon-sm" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="round" aria-hidden="true">
+            <line x1="48" y1="128" x2="208" y2="128"/>
+          </svg>
+        </button>
+        <button type="button" class="cs-btn cs-btn-sm cs-btn-accent" id="btn-zoom-fit" data-tooltip="Fit canvas in view">
+          <svg class="cs-icon cs-icon-sm" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="22" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="168 48 208 48 208 88"/>
+            <polyline points="88 208 48 208 48 168"/>
+            <polyline points="208 168 208 208 168 208"/>
+            <polyline points="48 88 48 48 88 48"/>
+          </svg>
+          Fit
+        </button>
+        <button type="button" class="cs-btn cs-btn-sm cs-num" id="btn-zoom-100" data-tooltip="Actual pixel size (1:1)">
+          <svg class="cs-icon cs-icon-sm" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+            <path d="M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40Zm-16,80v56a8,8,0,0,1-16,0V136H144a8,8,0,0,1,0-16h40V80a8,8,0,0,1,16,0Z"/>
+          </svg>
+          100%
+        </button>
+        <button type="button" class="cs-btn cs-btn-sm cs-btn-icon" id="btn-zoom-in" aria-label="Zoom in" data-tooltip="Zoom in (+)">
+          <svg class="cs-icon cs-icon-sm" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="round" aria-hidden="true">
+            <line x1="48" y1="128" x2="208" y2="128"/>
+            <line x1="128" y1="48" x2="128" y2="208"/>
+          </svg>
+        </button>
       </div>
+
+      <span class="zoom-readout cs-num" id="zoom-readout">Fit</span>
+
+      <button type="button" class="cs-btn cs-btn-sm cs-btn-icon" id="theme-toggle" aria-label="Switch theme" data-tooltip="Switch dark or light theme">
+        <svg class="cs-icon cs-icon-sm" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+          <path d="M235.54,150.21a104.84,104.84,0,0,1-37,52.91A104,104,0,0,1,32,120,103.09,103.09,0,0,1,52.88,57.48a104.84,104.84,0,0,1,52.91-37,8,8,0,0,1,10,10,88.08,88.08,0,0,0,109.8,109.8,8,8,0,0,1,10,10Z"/>
+        </svg>
+      </button>
+
+      <button type="button" class="cs-btn cs-btn-sm" id="btn-copy" data-tooltip="Copy rendered PNG to clipboard">
+        <svg class="cs-icon cs-icon-sm" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+          <path d="M216,32H88a8,8,0,0,0-8,8V80H40a8,8,0,0,0-8,8V216a8,8,0,0,0,8,8H168a8,8,0,0,0,8-8V176h40a8,8,0,0,0,8-8V40A8,8,0,0,0,216,32ZM160,208H48V96H160Z"/>
+        </svg>
+        Copy
+      </button>
+      <button type="button" class="cs-btn cs-btn-sm cs-btn-accent" id="btn-download" data-tooltip="Save rendered image file">
+        <svg class="cs-icon cs-icon-sm" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+          <path d="M224,144v64a16,16,0,0,1-16,16H48a16,16,0,0,1-16-16V144a8,8,0,0,1,16,0v64H208V144a8,8,0,0,1,16,0Zm-101.66,5.66a8,8,0,0,0,11.32,0l40-40a8,8,0,0,0-11.32-11.32L136,124.69V32a8,8,0,0,0-16,0v92.69L93.66,98.34a8,8,0,0,0-11.32,11.32Z"/>
+        </svg>
+        Save
+      </button>
+    </div>
+
+    <div class="nav-group d-none" id="history-actions">
+      <button type="button" class="cs-btn cs-btn-sm cs-btn-danger" id="btn-clear-history" data-tooltip="Delete all saved captures">
+        <svg class="cs-icon cs-icon-sm" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+          <path d="M216,48H176V40a24,24,0,0,0-24-24H104A24,24,0,0,0,80,40v8H40a8,8,0,0,0,0,16h8V208a16,16,0,0,0,16,16H192a16,16,0,0,0,16-16V64h8a8,8,0,0,0,0-16ZM96,40a8,8,0,0,1,8-8h48a8,8,0,0,1,8,8v8H96Z"/>
+        </svg>
+        Clear history
+      </button>
     </div>
   </nav>
 
   <!-- Studio View -->
-  <div class="d-flex studio-layout" id="view-studio">
+  <div class="studio-layout" id="view-studio">
     <main class="canvas-stage" id="canvas-stage">
-      <div class="text-secondary text-center position-absolute top-50 start-50 translate-middle d-none" id="empty-state">
-        <p class="mb-1 fw-medium">No capture loaded</p>
-        <p class="small mb-0">Press <kbd>Alt+Shift+S</kbd> on any webpage to pick an element.</p>
+      <div class="empty-state-wrap d-none" id="empty-state">
+        <svg class="empty-illus" viewBox="0 0 180 128" fill="none" aria-hidden="true">
+          <rect x="20" y="24" width="140" height="84" rx="10" fill="var(--bg-surface)" stroke="var(--border-line)" stroke-width="1.5"/>
+          <path d="M20 34C20 28.477 24.477 24 30 24H150C155.523 24 160 28.477 160 34V44H20V34Z" fill="var(--bg-elevated)"/>
+          <line x1="20" y1="44" x2="160" y2="44" stroke="var(--border-line)" stroke-width="1.5"/>
+          <circle cx="34" cy="34" r="2.5" fill="var(--fill-neutral)"/>
+          <circle cx="44" cy="34" r="2.5" fill="var(--fill-neutral)"/>
+          <circle cx="54" cy="34" r="2.5" fill="var(--fill-neutral)"/>
+          <rect x="34" y="56" width="52" height="38" rx="6" fill="var(--fill-neutral)"/>
+          <rect x="96" y="58" width="48" height="8" rx="4" fill="var(--fill-neutral)"/>
+          <rect x="96" y="72" width="38" height="6" rx="3" fill="var(--bg-elevated)"/>
+          <rect x="96" y="84" width="28" height="6" rx="3" fill="var(--bg-elevated)"/>
+          <path d="M27 61V51C27 49.9 27.9 49 29 49H39" stroke="var(--text-secondary)" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M93 61V51C93 49.9 92.1 49 91 49H81" stroke="var(--text-secondary)" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M27 89V99C27 100.1 27.9 101 29 101H39" stroke="var(--text-secondary)" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M93 89V99C93 100.1 92.1 101 91 101H81" stroke="var(--text-secondary)" stroke-width="2.4" stroke-linecap="round"/>
+        </svg>
+        <p class="empty-state-title">No capture loaded</p>
+        <p class="empty-state-sub">Press <span class="empty-kbd">Alt+Shift+S</span> on any webpage to pick an element.</p>
       </div>
       <canvas id="preview-canvas"></canvas>
       <svg class="gizmo-overlay d-none" id="gizmo-overlay"></svg>
+      <div class="crop-overlay d-none" id="crop-overlay">
+        <div class="crop-rect d-none" id="crop-rect">
+          <div class="crop-grid" aria-hidden="true">
+            <div class="crop-grid-v1"></div>
+            <div class="crop-grid-v2"></div>
+            <div class="crop-grid-h1"></div>
+            <div class="crop-grid-h2"></div>
+          </div>
+          <div class="crop-handle" data-handle="nw" aria-label="Crop top left corner"></div>
+          <div class="crop-handle" data-handle="n" aria-label="Crop top edge"></div>
+          <div class="crop-handle" data-handle="ne" aria-label="Crop top right corner"></div>
+          <div class="crop-handle" data-handle="w" aria-label="Crop left edge"></div>
+          <div class="crop-handle" data-handle="e" aria-label="Crop right edge"></div>
+          <div class="crop-handle" data-handle="sw" aria-label="Crop bottom left corner"></div>
+          <div class="crop-handle" data-handle="s" aria-label="Crop bottom edge"></div>
+          <div class="crop-handle" data-handle="se" aria-label="Crop bottom right corner"></div>
+        </div>
+      </div>
 
-      <!-- Floating Edit / Annotation Dock -->
-      <div class="annotate-bar d-none" id="annotate-bar">
-        <div class="d-flex align-items-center gap-2 flex-nowrap">
-          <div class="d-flex align-items-center gap-1" role="group" id="annotate-tool-group">
-            <button type="button" class="btn btn-outline-secondary btn-sm annotate-tool-btn" data-tool="select" title="Select &amp; Move annotations">
-              <svg width="13" height="13" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
-                <path d="M14.082 2.182a.5.5 0 0 1 .103.557L8.528 15.467a.5.5 0 0 1-.917-.007L5.57 10.694.803 8.652a.5.5 0 0 1-.006-.916l12.728-5.657a.5.5 0 0 1 .556.103z"/>
+      <!-- Crop Dock -->
+      <div class="annotate-wrap d-none" id="crop-bar">
+        <div class="annotate-bar">
+          <div class="cs-seg" role="group" aria-label="Crop aspect ratio" id="crop-ratio-group">
+            <button type="button" class="cs-btn cs-btn-sm cs-btn-accent" data-crop-ratio="free" data-tooltip="Free crop ratio">Free</button>
+            <button type="button" class="cs-btn cs-btn-sm cs-num" data-crop-ratio="16:9" data-tooltip="16:9 widescreen crop">16:9</button>
+            <button type="button" class="cs-btn cs-btn-sm cs-num" data-crop-ratio="4:3" data-tooltip="4:3 classic crop">4:3</button>
+            <button type="button" class="cs-btn cs-btn-sm cs-num" data-crop-ratio="1:1" data-tooltip="1:1 square crop">1:1</button>
+            <button type="button" class="cs-btn cs-btn-sm cs-num" data-crop-ratio="4:5" data-tooltip="4:5 portrait crop">4:5</button>
+            <button type="button" class="cs-btn cs-btn-sm cs-num" data-crop-ratio="9:16" data-tooltip="9:16 story crop">9:16</button>
+          </div>
+          <div class="annotate-sep" aria-hidden="true"></div>
+          <span class="zoom-readout cs-num" id="crop-size-readout">Full image</span>
+          <div class="annotate-sep" aria-hidden="true"></div>
+          <button type="button" class="cs-btn cs-btn-sm cs-btn-accent" id="btn-apply-crop" data-tooltip="Apply selected crop area">
+            <svg class="cs-icon cs-icon-sm" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="40 144 96 200 224 72"/>
+            </svg>
+            Apply crop
+          </button>
+          <button type="button" class="cs-btn cs-btn-sm" id="btn-reset-crop" disabled data-tooltip="Restore full uncropped capture">
+            <svg class="cs-icon cs-icon-sm" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="80 104 32 104 32 56"/>
+              <path d="M64,192a88,88,0,1,0-24-88l-8,0"/>
+            </svg>
+            Reset
+          </button>
+          <button type="button" class="cs-btn cs-btn-sm cs-btn-danger" id="btn-cancel-crop" data-tooltip="Cancel crop (Esc)">
+            <svg class="cs-icon cs-icon-sm" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="26" stroke-linecap="round" aria-hidden="true">
+              <line x1="64" y1="64" x2="192" y2="192"/>
+              <line x1="192" y1="64" x2="64" y2="192"/>
+            </svg>
+            Cancel
+          </button>
+        </div>
+      </div>
+
+      <!-- Annotation Dock -->
+      <div class="annotate-wrap d-none" id="annotate-bar">
+        <div class="annotate-bar">
+          <div class="cs-seg" role="group" aria-label="Annotation tools" id="annotate-tool-group">
+            <button type="button" class="cs-btn cs-btn-sm annotate-tool-btn" data-tool="select" data-tooltip="Select and move annotations">
+              <svg class="cs-icon cs-icon-sm" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+                <path d="M220.49,105.71,52.89,37.82A16,16,0,0,0,32.18,58.53L100.07,226.13a16,16,0,0,0,29.66.44l24.53-54.82,54.82-24.53A16,16,0,0,0,220.49,105.71Z"/>
               </svg>
               Move
             </button>
-            <button type="button" class="btn btn-primary btn-sm annotate-tool-btn" data-tool="arrow" title="Arrow">
-              <svg width="13" height="13" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
-                <path fill-rule="evenodd" d="M14 2.5a.5.5 0 0 0-.5-.5h-6a.5.5 0 0 0 0 1h4.793L2.146 13.146a.5.5 0 0 0 .708.708L13 3.707V8.5a.5.5 0 0 0 1 0z"/>
+            <button type="button" class="cs-btn cs-btn-sm cs-btn-accent annotate-tool-btn" data-tool="arrow" data-tooltip="Draw arrow">
+              <svg class="cs-icon cs-icon-sm" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="64" y1="192" x2="192" y2="64"/>
+                <polyline points="88 64 192 64 192 168"/>
               </svg>
               Arrow
             </button>
-            <button type="button" class="btn btn-outline-secondary btn-sm annotate-tool-btn" data-tool="rect" title="Highlight Box">
-              <svg width="13" height="13" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
-                <path d="M14 1a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1zM2 0a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V2a2 2 0 0 0-2-2z"/>
+            <button type="button" class="cs-btn cs-btn-sm annotate-tool-btn" data-tool="rect" data-tooltip="Draw highlight box">
+              <svg class="cs-icon cs-icon-sm" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="24" stroke-linejoin="round" aria-hidden="true">
+                <rect x="40" y="48" width="176" height="160" rx="16"/>
               </svg>
               Box
             </button>
-            <button type="button" class="btn btn-outline-secondary btn-sm annotate-tool-btn" data-tool="blur" title="Blur / Redact">
-              <svg width="13" height="13" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
-                <path d="M1 2.5A1.5 1.5 0 0 1 2.5 1h3A1.5 1.5 0 0 1 7 2.5v3A1.5 1.5 0 0 1 5.5 7h-3A1.5 1.5 0 0 1 1 5.5zm8 0A1.5 1.5 0 0 1 10.5 1h3A1.5 1.5 0 0 1 15 2.5v3A1.5 1.5 0 0 1 13.5 7h-3A1.5 1.5 0 0 1 9 5.5zm-8 8A1.5 1.5 0 0 1 2.5 9h3A1.5 1.5 0 0 1 7 10.5v3A1.5 1.5 0 0 1 5.5 15h-3A1.5 1.5 0 0 1 1 13.5zm8 0A1.5 1.5 0 0 1 10.5 9h3a1.5 1.5 0 0 1 1.5 1.5v3a1.5 1.5 0 0 1-1.5 1.5h-3A1.5 1.5 0 0 1 9 13.5z"/>
+            <button type="button" class="cs-btn cs-btn-sm annotate-tool-btn" data-tool="blur" data-tooltip="Blur sensitive area">
+              <svg class="cs-icon cs-icon-sm" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+                <circle cx="80" cy="80" r="22"/>
+                <circle cx="176" cy="80" r="22"/>
+                <circle cx="128" cy="128" r="22"/>
+                <circle cx="80" cy="176" r="22"/>
+                <circle cx="176" cy="176" r="22"/>
               </svg>
               Blur
             </button>
-            <button type="button" class="btn btn-outline-secondary btn-sm annotate-tool-btn" data-tool="pen" title="Freehand Pen">
-              <svg width="13" height="13" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
-                <path d="m13.498.795.149-.149a1.207 1.207 0 1 1 1.707 1.708l-.149.148a1.5 1.5 0 0 1-.059 2.059L4.854 14.854a.5.5 0 0 1-.233.131l-4 1a.5.5 0 0 1-.606-.606l1-4a.5.5 0 0 1 .131-.232l9.642-9.642a.5.5 0 0 0-.642.056L6.854 4.854a.5.5 0 1 1-.708-.708L9.44.854A1.5 1.5 0 0 1 11.5.796a1.5 1.5 0 0 1 1.998-.001"/>
+            <button type="button" class="cs-btn cs-btn-sm annotate-tool-btn" data-tool="pen" data-tooltip="Freehand line">
+              <svg class="cs-icon cs-icon-sm" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+                <path d="M227.31,73.37,182.63,28.68a16,16,0,0,0-22.63,0L36.69,152A15.86,15.86,0,0,0,32,163.31V208a16,16,0,0,0,16,16H92.69A15.86,15.86,0,0,0,104,219.31L227.31,96a16,16,0,0,0,0-22.63Z"/>
               </svg>
               Pen
             </button>
-            <button type="button" class="btn btn-outline-secondary btn-sm annotate-tool-btn" data-tool="text" title="Text Callout">
-              <svg width="13" height="13" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
-                <path d="M12.258 3h-8.51l-.083 2.46h.479c.26-1.544.758-1.783 2.693-1.845l.424-.013v7.827c0 .663-.144.82-1.3.923v.52h4.082v-.52c-1.162-.103-1.306-.26-1.306-.923V3.602l.431.013c1.934.062 2.434.301 2.693 1.846h.479z"/>
+            <button type="button" class="cs-btn cs-btn-sm annotate-tool-btn" data-tool="text" data-tooltip="Add text note">
+              <svg class="cs-icon cs-icon-sm" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+                <path d="M208,56V88a8,8,0,0,1-16,0V64H136V192h24a8,8,0,0,1,0,16H96a8,8,0,0,1,0-16h24V64H64V88a8,8,0,0,1-16,0V56a8,8,0,0,1,8-8H200A8,8,0,0,1,208,56Z"/>
               </svg>
               Text
             </button>
+            <button type="button" class="cs-btn cs-btn-sm annotate-tool-btn" data-tool="step" data-tooltip="Drop numbered step badge (1, 2, 3)">
+              <svg class="cs-icon cs-icon-sm" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+                <path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm12,152a8,8,0,0,1-16,0V98.94l-11.56,7.71a8,8,0,1,1-8.88-13.32l24-16A8,8,0,0,1,140,84Z"/>
+              </svg>
+              Step
+            </button>
+            <button type="button" class="cs-btn cs-btn-sm annotate-tool-btn" data-tool="spotlight" data-tooltip="Dim outside focus box">
+              <svg class="cs-icon cs-icon-sm" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+                <path d="M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40ZM184,168H72V88H184Z"/>
+              </svg>
+              Focus
+            </button>
           </div>
 
-          <div class="vr opacity-25"></div>
+          <div class="annotate-sep" aria-hidden="true"></div>
 
-          <input type="color" class="annotate-color-dot" id="annotate-color" value="#ef4444" title="Color">
-          <input type="range" class="form-range" style="width: 64px;" min="2" max="12" step="1" value="4" id="annotate-size" title="Size">
+          <input type="color" class="annotate-color-dot" id="annotate-color" value="#e46961" aria-label="Stroke color" data-tooltip="Annotation color">
+          <input type="range" class="cs-range" style="width: 72px;" min="2" max="12" step="1" value="4" id="annotate-size" aria-label="Stroke width" data-tooltip="Stroke width">
 
-          <div class="vr opacity-25"></div>
+          <div class="annotate-sep" aria-hidden="true"></div>
 
-          <button type="button" class="btn btn-outline-secondary btn-sm annotate-tool-btn" id="annotate-undo" title="Undo (Ctrl+Z)">
-            <svg width="13" height="13" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
-              <path fill-rule="evenodd" d="M8 3a5 5 0 1 1-4.546 2.914.5.5 0 0 0-.908-.417A6 6 0 1 0 8 2z"/>
-              <path d="M8 4.466V.534a.25.25 0 0 0-.41-.192L5.23 2.308a.25.25 0 0 0 0 .384l2.36 1.966A.25.25 0 0 0 8 4.466"/>
+          <button type="button" class="cs-btn cs-btn-sm" id="annotate-undo" data-tooltip="Undo last mark (Ctrl+Z)">
+            <svg class="cs-icon cs-icon-sm" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="80 104 32 104 32 56"/>
+              <path d="M64,192a88,88,0,1,0-24-88l-8,0"/>
             </svg>
             Undo
           </button>
-          <button type="button" class="btn btn-outline-danger btn-sm annotate-tool-btn" id="annotate-clear" title="Clear all">Clear</button>
+          <button type="button" class="cs-btn cs-btn-sm cs-btn-danger" id="annotate-clear" data-tooltip="Remove all annotations">
+            <svg class="cs-icon cs-icon-sm" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+              <path d="M216,48H176V40a24,24,0,0,0-24-24H104A24,24,0,0,0,80,40v8H40a8,8,0,0,0,0,16h8V208a16,16,0,0,0,16,16H192a16,16,0,0,0,16-16V64h8a8,8,0,0,0,0-16ZM96,40a8,8,0,0,1,8-8h48a8,8,0,0,1,8,8v8H96Z"/>
+            </svg>
+            Clear
+          </button>
         </div>
       </div>
     </main>
 
-    <aside class="studio-sidebar border-start border-secondary-subtle bg-body-tertiary p-3 overflow-auto">
-      <!-- Presets Dropdown Row -->
-      <div class="mb-3">
-        <div class="d-flex align-items-center justify-content-between mb-1">
-          <label class="section-label text-secondary" for="preset-select">Preset</label>
-          <div class="d-flex align-items-center gap-2">
-            <button type="button" class="btn btn-link btn-sm text-primary text-decoration-none p-0" style="font-size: 0.75rem;" id="btn-save-preset">+ Save</button>
-            <button type="button" class="btn btn-link btn-sm text-danger text-decoration-none p-0 d-none" style="font-size: 0.75rem;" id="btn-delete-preset">Delete</button>
-            <button type="button" class="btn btn-link btn-sm text-secondary text-decoration-none p-0" style="font-size: 0.75rem;" id="btn-reset-style">Reset</button>
+    <aside class="studio-sidebar">
+      <!-- Presets -->
+      <div>
+        <div class="section-head">
+          <label class="section-label" for="preset-select">Preset</label>
+          <div class="link-actions">
+            <button type="button" class="cs-link-btn" id="btn-save-preset" data-tooltip="Save current style as preset">Save preset</button>
+            <button type="button" class="cs-link-btn cs-link-btn-danger d-none" id="btn-delete-preset" data-tooltip="Delete selected custom preset">Delete</button>
+            <button type="button" class="cs-link-btn cs-link-btn-muted" id="btn-reset-style" data-tooltip="Reset all style controls">Reset</button>
           </div>
         </div>
-        <div class="input-group input-group-sm">
-          <button class="btn btn-outline-secondary" type="button" id="preset-prev" title="Previous preset">‹</button>
-          <select class="form-select" id="preset-select">
-            <option value="raw">Raw (Original)</option>
-            <option value="social">Social Aurora</option>
-            <option value="glass">Frosted Glass</option>
-            <option value="blur-glow">Blurred Backdrop</option>
-            <option value="angled-3d">3D Showcase</option>
-            <option value="safari-clean">Clean Browser</option>
-            <option value="minimal">Minimal Light</option>
-            <option value="noir">Noir Carbon</option>
-            <option value="sunset-tilt">Sunset Pop</option>
-            <option value="win11">Windows 11 Dark</option>
-            <optgroup label="Saved Presets" id="custom-presets-group" class="d-none"></optgroup>
+        <div class="cs-stepper">
+          <button class="cs-btn cs-btn-sm cs-btn-icon" type="button" id="preset-prev" aria-label="Previous preset" data-tooltip="Previous preset">
+            <svg class="cs-icon cs-icon-sm" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="160 208 80 128 160 48"/>
+            </svg>
+          </button>
+          <select class="cs-select" id="preset-select" data-tooltip="Choose style preset">
+            <option value="raw">Raw (original)</option>
+            <option value="social">Cyan pink</option>
+            <option value="glass">Frosted glass</option>
+            <option value="blur-glow">Blurred backdrop</option>
+            <option value="angled-3d">3D tilt</option>
+            <option value="safari-clean">Clean browser</option>
+            <option value="minimal">Minimal light</option>
+            <option value="noir">Dark frame</option>
+            <option value="sunset-tilt">Orange pink tilt</option>
+            <option value="win11">Windows 11 dark</option>
+            <option value="editorial-paper">Light portrait</option>
+            <option value="cyber-desk">Dark widescreen</option>
+            <option value="pastel-dream">Coral glass</option>
+            <option value="keynote-stage">Wide stage</option>
+            <option value="square-post">Purple square</option>
+            <option value="story-card">Tall story</option>
+            <option value="ember-tilt">Amber red tilt</option>
+            <option value="studio-blur">Heavy blur</option>
+            <option value="archive-card">Warm sand</option>
+            <option value="polaroid-white">White border</option>
+            <optgroup label="Saved presets" id="custom-presets-group" class="d-none"></optgroup>
             <option value="custom" hidden>Custom</option>
           </select>
-          <button class="btn btn-outline-secondary" type="button" id="preset-next" title="Next preset">›</button>
+          <button class="cs-btn cs-btn-sm cs-btn-icon" type="button" id="preset-next" aria-label="Next preset" data-tooltip="Next preset">
+            <svg class="cs-icon cs-icon-sm" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="96 48 176 128 96 208"/>
+            </svg>
+          </button>
         </div>
-        <div class="input-group input-group-sm mt-2 d-none" id="save-preset-row">
-          <input type="text" class="form-control" id="preset-name-input" placeholder="Preset name…">
-          <button class="btn btn-primary" type="button" id="btn-confirm-save-preset">Save</button>
-          <button class="btn btn-outline-secondary" type="button" id="btn-cancel-save-preset">×</button>
+        <div class="save-preset-row d-none" id="save-preset-row">
+          <input type="text" class="cs-input" id="preset-name-input" placeholder="Preset name">
+          <button class="cs-btn cs-btn-sm cs-btn-accent" type="button" id="btn-confirm-save-preset" data-tooltip="Save preset">Save</button>
+          <button class="cs-btn cs-btn-sm cs-btn-icon" type="button" id="btn-cancel-save-preset" aria-label="Cancel" data-tooltip="Cancel saving preset">
+            <svg class="cs-icon cs-icon-sm" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="round" aria-hidden="true">
+              <line x1="64" y1="64" x2="192" y2="192"/>
+              <line x1="192" y1="64" x2="64" y2="192"/>
+            </svg>
+          </button>
         </div>
       </div>
 
-      <hr class="border-secondary-subtle my-3">
+      <hr class="cs-divider">
 
-      <!-- Background & Grain -->
-      <div class="mb-3">
-        <div class="d-flex align-items-center justify-content-between mb-2">
-          <span class="section-label text-secondary">Background</span>
-          <input type="color" class="form-control form-control-color form-control-sm border-secondary-subtle p-0" style="width: 24px; height: 20px;" id="bg-custom-color" value="#3b82f6" title="Custom solid color">
+      <!-- Background -->
+      <div>
+        <div class="section-head">
+          <span class="section-label">Background</span>
+          <div class="link-actions">
+            <input type="file" accept="image/*" id="bg-image-input" class="d-none">
+            <button type="button" class="cs-btn cs-btn-sm" id="btn-upload-bg" data-tooltip="Pick local backdrop image (or drop onto canvas)">
+              <svg class="cs-icon cs-icon-sm" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+                <path d="M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40Zm-60,48a16,16,0,1,1-16,16A16,16,0,0,1,156,88ZM40,200V164l52-52,44,44,28-28,52,52v20Z"/>
+              </svg>
+              Image
+            </button>
+            <input type="color" class="annotate-color-dot" id="bg-custom-color" value="#3b82f6" aria-label="Custom solid background color" data-tooltip="Pick solid background color">
+          </div>
         </div>
-        <div class="d-flex flex-wrap gap-2 mb-2" id="bg-swatches">
-          <button type="button" class="bg-swatch bg-none active" data-bg="none" title="Transparent"></button>
-          <button type="button" class="bg-swatch bg-blur-swatch" data-bg="blur-img" title="Blurred Image (Zoomed)"></button>
-          <button type="button" class="bg-swatch bg-white-swatch" data-bg="white" title="White"></button>
-          <button type="button" class="bg-swatch bg-soft-swatch" data-bg="soft" title="Soft Slate"></button>
-          <button type="button" class="bg-swatch bg-dark-swatch" data-bg="slate" title="Midnight"></button>
-          <button type="button" class="bg-swatch bg-carbon-swatch" data-bg="carbon" title="Carbon"></button>
-          <button type="button" class="bg-swatch bg-indigo-swatch" data-bg="indigo" title="Indigo"></button>
-          <button type="button" class="bg-swatch bg-aurora-swatch" data-bg="aurora" title="Aurora Mesh"></button>
-          <button type="button" class="bg-swatch bg-sunset-swatch" data-bg="sunset" title="Sunset"></button>
-          <button type="button" class="bg-swatch bg-emerald-swatch" data-bg="emerald" title="Emerald"></button>
-          <button type="button" class="bg-swatch bg-peach-swatch" data-bg="peach" title="Peach Pastel"></button>
-          <button type="button" class="bg-swatch bg-lavender-swatch" data-bg="lavender" title="Lavender"></button>
-          <button type="button" class="bg-swatch bg-gold-swatch" data-bg="gold" title="Amber Red"></button>
+        <div class="swatch-grid" id="bg-swatches">
+          <button type="button" class="bg-swatch bg-none active" data-bg="none" aria-label="Transparent" data-tooltip="Transparent background"></button>
+          <button type="button" class="bg-swatch bg-blur-swatch" data-bg="blur-img" aria-label="Blurred image" data-tooltip="Zoomed blurred capture"></button>
+          <button type="button" class="bg-swatch bg-white-swatch" data-bg="white" aria-label="White" data-tooltip="Solid white"></button>
+          <button type="button" class="bg-swatch bg-soft-swatch" data-bg="soft" aria-label="Soft slate" data-tooltip="Soft slate"></button>
+          <button type="button" class="bg-swatch bg-dark-swatch" data-bg="slate" aria-label="Midnight" data-tooltip="Midnight dark"></button>
+          <button type="button" class="bg-swatch bg-carbon-swatch" data-bg="carbon" aria-label="Deep blue teal" data-tooltip="Deep blue teal"></button>
+          <button type="button" class="bg-swatch bg-indigo-swatch" data-bg="indigo" aria-label="Blue cyan" data-tooltip="Blue cyan"></button>
+          <button type="button" class="bg-swatch bg-aurora-swatch" data-bg="aurora" aria-label="Cyan pink violet" data-tooltip="Cyan pink violet"></button>
+          <button type="button" class="bg-swatch bg-sunset-swatch" data-bg="sunset" aria-label="Orange pink yellow" data-tooltip="Orange pink yellow"></button>
+          <button type="button" class="bg-swatch bg-emerald-swatch" data-bg="emerald" aria-label="Green teal blue" data-tooltip="Green teal blue"></button>
+          <button type="button" class="bg-swatch bg-peach-swatch" data-bg="peach" aria-label="Coral pink yellow" data-tooltip="Coral pink yellow"></button>
+          <button type="button" class="bg-swatch bg-lavender-swatch" data-bg="lavender" aria-label="Purple magenta blue" data-tooltip="Purple magenta blue"></button>
+          <button type="button" class="bg-swatch bg-gold-swatch" data-bg="gold" aria-label="Yellow orange red" data-tooltip="Yellow orange red"></button>
+          <button type="button" class="bg-swatch bg-cobalt-swatch" data-bg="cobalt" aria-label="Sky blue mint" data-tooltip="Sky blue mint"></button>
+          <button type="button" class="bg-swatch bg-moss-swatch" data-bg="moss" aria-label="Lime green yellow" data-tooltip="Lime green yellow"></button>
         </div>
 
-        <div class="row g-2 mb-1 d-none" id="blur-controls">
-          <div class="col-6">
-            <div class="d-flex justify-content-between small text-secondary">
+        <div class="d-flex align-items-center justify-content-between d-none" id="custom-bg-row" style="display:flex;align-items:center;justify-content:space-between;gap:var(--sp-2);margin-bottom:var(--sp-2);">
+          <span class="cs-code truncate" id="custom-bg-name" style="color:var(--text-secondary);">Custom image</span>
+          <button type="button" class="cs-link-btn cs-link-btn-danger" id="btn-clear-custom-bg" data-tooltip="Remove custom backdrop image">Remove</button>
+        </div>
+
+        <div class="grid-2 d-none" id="blur-controls" style="margin-bottom: var(--sp-2);">
+          <div>
+            <div class="range-row">
               <label for="bg-blur">Blur</label>
-              <span id="bg-blur-val">36px</span>
+              <span class="cs-num" id="bg-blur-val">36px</span>
             </div>
-            <input type="range" class="form-range" min="8" max="80" step="4" value="36" id="bg-blur">
+            <input type="range" class="cs-range" min="0" max="80" step="4" value="36" id="bg-blur" data-tooltip="Backdrop blur strength">
           </div>
-          <div class="col-6">
-            <div class="d-flex justify-content-between small text-secondary">
-              <label for="bg-img-zoom">BG Zoom</label>
-              <span id="bg-img-zoom-val">1.6x</span>
+          <div>
+            <div class="range-row">
+              <label for="bg-img-zoom">Zoom</label>
+              <span class="cs-num" id="bg-img-zoom-val">1.6x</span>
             </div>
-            <input type="range" class="form-range" min="110" max="300" step="10" value="160" id="bg-img-zoom">
+            <input type="range" class="cs-range" min="110" max="300" step="10" value="160" id="bg-img-zoom" data-tooltip="Backdrop image zoom">
           </div>
         </div>
 
-        <div class="row g-2">
-          <div class="col-6" id="angle-control">
-            <div class="d-flex justify-content-between small text-secondary">
+        <div class="grid-2">
+          <div id="angle-control">
+            <div class="range-row">
               <label for="bg-angle">Angle</label>
-              <span id="bg-angle-val">135°</span>
+              <span class="cs-num" id="bg-angle-val">135°</span>
             </div>
-            <input type="range" class="form-range" min="0" max="360" step="15" value="135" id="bg-angle">
+            <input type="range" class="cs-range" min="0" max="360" step="15" value="135" id="bg-angle" data-tooltip="Gradient angle">
           </div>
-          <div class="col-6">
-            <div class="d-flex justify-content-between small text-secondary">
+          <div>
+            <div class="range-row">
               <label for="bg-noise">Grain</label>
-              <span id="bg-noise-val">0%</span>
+              <span class="cs-num" id="bg-noise-val">0%</span>
             </div>
-            <input type="range" class="form-range" min="0" max="25" step="5" value="0" id="bg-noise">
+            <input type="range" class="cs-range" min="0" max="25" step="5" value="0" id="bg-noise" data-tooltip="Film grain overlay">
           </div>
         </div>
       </div>
 
-      <hr class="border-secondary-subtle my-3">
+      <hr class="cs-divider">
 
-      <!-- Window Frame Dropdown Row -->
-      <div class="mb-3">
-        <label class="section-label text-secondary d-block mb-1" for="chrome-select">Window Frame</label>
-        <div class="input-group input-group-sm mb-2">
-          <button class="btn btn-outline-secondary" type="button" id="chrome-prev" title="Previous frame">‹</button>
-          <select class="form-select" id="chrome-select">
-            <option value="none">None (Image only)</option>
-            <option value="mac-dark">macOS Dark</option>
-            <option value="mac-light">macOS Light</option>
-            <option value="safari-dark">Browser Dark</option>
-            <option value="safari-light">Browser Light</option>
-            <option value="win-dark">Windows 11 Dark</option>
-            <option value="win-light">Windows 11 Light</option>
-            <option value="glass">Glass Bezel</option>
-            <option value="dark-bezel">Dark Bezel</option>
-            <option value="arc-frame">Arc Floating</option>
+      <!-- Window Frame -->
+      <div class="stack-2">
+        <label class="section-label" for="chrome-select">Window frame</label>
+        <div class="cs-stepper">
+          <button class="cs-btn cs-btn-sm cs-btn-icon" type="button" id="chrome-prev" aria-label="Previous frame" data-tooltip="Previous window frame">
+            <svg class="cs-icon cs-icon-sm" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="160 208 80 128 160 48"/>
+            </svg>
+          </button>
+          <select class="cs-select" id="chrome-select" data-tooltip="Choose window frame chrome">
+            <option value="none">None (image only)</option>
+            <option value="mac-dark">macOS dark</option>
+            <option value="mac-light">macOS light</option>
+            <option value="safari-dark">Browser dark</option>
+            <option value="safari-light">Browser light</option>
+            <option value="win-dark">Windows 11 dark</option>
+            <option value="win-light">Windows 11 light</option>
+            <option value="glass">Glass bezel</option>
+            <option value="dark-bezel">Dark bezel</option>
+            <option value="arc-frame">Arc floating</option>
           </select>
-          <button class="btn btn-outline-secondary" type="button" id="chrome-next" title="Next frame">›</button>
+          <button class="cs-btn cs-btn-sm cs-btn-icon" type="button" id="chrome-next" aria-label="Next frame" data-tooltip="Next window frame">
+            <svg class="cs-icon cs-icon-sm" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="96 48 176 128 96 208"/>
+            </svg>
+          </button>
         </div>
-        <input type="text" class="form-control form-control-sm d-none" id="chrome-title" placeholder="Optional window title / URL">
+        <input type="text" class="cs-input d-none" id="chrome-title" placeholder="Window title or URL">
       </div>
 
-      <hr class="border-secondary-subtle my-3">
+      <hr class="cs-divider">
 
       <!-- Canvas & Shape -->
-      <div class="mb-3">
-        <div class="section-label text-secondary mb-2">Canvas &amp; Shape</div>
+      <div class="stack-2">
+        <span class="section-label">Canvas and shape</span>
 
-        <!-- Aspect Ratio Row -->
-        <div class="mb-2">
-          <label class="form-label small text-secondary mb-1" for="aspect-select">Aspect Ratio</label>
-          <div class="input-group input-group-sm">
-            <button class="btn btn-outline-secondary" type="button" id="aspect-prev" title="Previous ratio">‹</button>
-            <select class="form-select" id="aspect-select">
-              <option value="auto">Auto Ratio</option>
-              <option value="16:9">16:9 Widescreen</option>
-              <option value="4:3">4:3 Classic</option>
-              <option value="1:1">1:1 Square</option>
-              <option value="4:5">4:5 Portrait</option>
-              <option value="9:16">9:16 Story</option>
+        <div>
+          <label class="field-label" for="aspect-select">Aspect ratio</label>
+          <div class="cs-stepper">
+            <button class="cs-btn cs-btn-sm cs-btn-icon" type="button" id="aspect-prev" aria-label="Previous ratio" data-tooltip="Previous aspect ratio">
+              <svg class="cs-icon cs-icon-sm" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="160 208 80 128 160 48"/>
+              </svg>
+            </button>
+            <select class="cs-select" id="aspect-select" data-tooltip="Output aspect ratio">
+              <option value="auto">Auto ratio</option>
+              <option value="16:9">16:9 widescreen</option>
+              <option value="4:3">4:3 classic</option>
+              <option value="1:1">1:1 square</option>
+              <option value="4:5">4:5 portrait</option>
+              <option value="9:16">9:16 story</option>
             </select>
-            <button class="btn btn-outline-secondary" type="button" id="aspect-next" title="Next ratio">›</button>
+            <button class="cs-btn cs-btn-sm cs-btn-icon" type="button" id="aspect-next" aria-label="Next ratio" data-tooltip="Next aspect ratio">
+              <svg class="cs-icon cs-icon-sm" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="96 48 176 128 96 208"/>
+              </svg>
+            </button>
           </div>
         </div>
 
-        <!-- Shadow Row -->
-        <div class="mb-2">
-          <label class="form-label small text-secondary mb-1" for="shadow-select">Shadow</label>
-          <div class="input-group input-group-sm">
-            <button class="btn btn-outline-secondary" type="button" id="shadow-prev" title="Previous shadow">‹</button>
-            <select class="form-select" id="shadow-select">
+        <div>
+          <label class="field-label" for="shadow-select">Shadow</label>
+          <div class="cs-stepper">
+            <button class="cs-btn cs-btn-sm cs-btn-icon" type="button" id="shadow-prev" aria-label="Previous shadow" data-tooltip="Previous shadow style">
+              <svg class="cs-icon cs-icon-sm" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="160 208 80 128 160 48"/>
+              </svg>
+            </button>
+            <select class="cs-select" id="shadow-select" data-tooltip="Card drop shadow">
               <option value="none">None</option>
               <option value="soft">Soft</option>
               <option value="deep">Deep</option>
-              <option value="ambient">Ambient Glow</option>
+              <option value="ambient">Ambient glow</option>
             </select>
-            <button class="btn btn-outline-secondary" type="button" id="shadow-next" title="Next shadow">›</button>
+            <button class="cs-btn cs-btn-sm cs-btn-icon" type="button" id="shadow-next" aria-label="Next shadow" data-tooltip="Next shadow style">
+              <svg class="cs-icon cs-icon-sm" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="96 48 176 128 96 208"/>
+              </svg>
+            </button>
           </div>
         </div>
 
-        <div class="row g-2 mb-2">
-          <div class="col-4">
-            <div class="d-flex justify-content-between small text-secondary">
+        <div class="grid-3">
+          <div>
+            <div class="range-row">
               <label for="frame-padding">Pad</label>
-              <span id="frame-padding-val">0</span>
+              <span class="cs-num" id="frame-padding-val">0</span>
             </div>
-            <input type="range" class="form-range" min="0" max="160" step="8" value="0" id="frame-padding">
+            <input type="range" class="cs-range" min="0" max="160" step="8" value="0" id="frame-padding" data-tooltip="Canvas padding">
           </div>
-          <div class="col-4">
-            <div class="d-flex justify-content-between small text-secondary">
+          <div>
+            <div class="range-row">
               <label for="frame-radius">Rad</label>
-              <span id="frame-radius-val">0</span>
+              <span class="cs-num" id="frame-radius-val">0</span>
             </div>
-            <input type="range" class="form-range" min="0" max="40" step="2" value="0" id="frame-radius">
+            <input type="range" class="cs-range" min="0" max="40" step="2" value="0" id="frame-radius" data-tooltip="Corner radius">
           </div>
-          <div class="col-4">
-            <div class="d-flex justify-content-between small text-secondary">
+          <div>
+            <div class="range-row">
               <label for="frame-border">Line</label>
-              <span id="frame-border-val">0</span>
+              <span class="cs-num" id="frame-border-val">0</span>
             </div>
-            <input type="range" class="form-range" min="0" max="8" step="1" value="0" id="frame-border">
+            <input type="range" class="cs-range" min="0" max="8" step="1" value="0" id="frame-border" data-tooltip="Frame border width">
           </div>
         </div>
       </div>
 
-      <hr class="border-secondary-subtle my-3">
+      <hr class="cs-divider">
 
-      <!-- 3D Rotation (X / Y / Z Axes) -->
-      <div class="mb-3">
-        <div class="d-flex align-items-center justify-content-between mb-1">
-          <span class="section-label text-secondary">3D Rotation</span>
-          <button type="button" class="btn btn-link btn-sm text-secondary text-decoration-none p-0" style="font-size: 0.75rem;" id="btn-reset-rot">Zero</button>
+      <!-- 3D Rotation -->
+      <div>
+        <div class="section-head">
+          <span class="section-label">3D rotation</span>
+          <button type="button" class="cs-link-btn cs-link-btn-muted" id="btn-reset-rot" data-tooltip="Reset X, Y, Z angles to zero">Zero</button>
         </div>
 
-        <div class="row g-2">
-          <div class="col-4">
-            <div class="d-flex justify-content-between small text-secondary">
+        <div class="grid-3">
+          <div>
+            <div class="range-row">
               <label for="rot-x">X</label>
-              <span id="rot-x-val">0°</span>
+              <span class="cs-num" id="rot-x-val">0°</span>
             </div>
-            <input type="range" class="form-range" min="-25" max="25" step="1" value="0" id="rot-x">
+            <input type="range" class="cs-range" min="-25" max="25" step="1" value="0" id="rot-x" data-tooltip="Tilt around X axis">
           </div>
-          <div class="col-4">
-            <div class="d-flex justify-content-between small text-secondary">
+          <div>
+            <div class="range-row">
               <label for="rot-y">Y</label>
-              <span id="rot-y-val">0°</span>
+              <span class="cs-num" id="rot-y-val">0°</span>
             </div>
-            <input type="range" class="form-range" min="-25" max="25" step="1" value="0" id="rot-y">
+            <input type="range" class="cs-range" min="-25" max="25" step="1" value="0" id="rot-y" data-tooltip="Tilt around Y axis">
           </div>
-          <div class="col-4">
-            <div class="d-flex justify-content-between small text-secondary">
+          <div>
+            <div class="range-row">
               <label for="rot-z">Z</label>
-              <span id="rot-z-val">0°</span>
+              <span class="cs-num" id="rot-z-val">0°</span>
             </div>
-            <input type="range" class="form-range" min="-20" max="20" step="1" value="0" id="rot-z">
+            <input type="range" class="cs-range" min="-20" max="20" step="1" value="0" id="rot-z" data-tooltip="Rotate around Z axis">
           </div>
         </div>
       </div>
 
-      <hr class="border-secondary-subtle my-3">
+      <hr class="cs-divider">
 
-      <!-- Caption / Watermark & Source -->
-      <div class="mb-3">
-        <label class="section-label text-secondary d-block mb-1" for="watermark-text">Caption / Watermark</label>
-        <input type="text" class="form-control form-control-sm" id="watermark-text" placeholder="@handle or caption (optional)">
+      <!-- Caption / Watermark -->
+      <div class="stack-2" style="margin-bottom: var(--sp-3);">
+        <div class="section-head" style="margin-bottom: 0;">
+          <label class="section-label" for="watermark-text">Caption</label>
+          <button type="button" class="cs-btn cs-btn-sm" id="btn-edit-caption" data-tooltip="Open caption style dialog">
+            <svg class="cs-icon cs-icon-sm" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+              <path d="M227.31,73.37,182.63,28.68a16,16,0,0,0-22.63,0L36.69,152A15.86,15.86,0,0,0,32,163.31V208a16,16,0,0,0,16,16H92.69A15.86,15.86,0,0,0,104,219.31L227.31,96a16,16,0,0,0,0-22.63Z"/>
+            </svg>
+            Edit caption
+          </button>
+        </div>
+        <input type="text" class="cs-input" id="watermark-text" placeholder="@handle or caption">
       </div>
 
-      <div class="pt-2 border-top border-secondary-subtle small">
-        <div class="text-secondary mb-1">Element</div>
-        <div class="font-monospace text-truncate mb-1" id="meta-selector">—</div>
-        <a href="#" target="_blank" rel="noopener noreferrer" class="text-decoration-none text-truncate d-block" id="meta-url">—</a>
+      <div class="meta-footer">
+        <span class="field-label" style="margin-bottom: 0;">Element</span>
+        <div class="cs-code truncate" id="meta-selector">—</div>
+        <a href="#" target="_blank" rel="noopener noreferrer" class="meta-link" id="meta-url">—</a>
       </div>
     </aside>
   </div>
 
   <!-- History View -->
-  <div class="studio-layout overflow-auto p-4 d-none" id="view-history">
-    <div class="container-xl">
-      <div class="text-secondary text-center py-5 d-none" id="history-empty">
-        No captures in history yet.
+  <div class="history-view d-none" id="view-history">
+    <div class="history-empty d-none" id="history-empty">
+      <svg class="empty-illus" viewBox="0 0 180 128" fill="none" aria-hidden="true">
+        <rect x="28" y="34" width="108" height="72" rx="10" fill="var(--bg-elevated)" stroke="var(--border-line)" stroke-width="1.5"/>
+        <rect x="44" y="20" width="108" height="72" rx="10" fill="var(--bg-surface)" stroke="var(--border-line)" stroke-width="1.5"/>
+        <path d="M44 30C44 24.477 48.477 20 54 20H142C147.523 20 152 24.477 152 30V38H44V30Z" fill="var(--bg-elevated)"/>
+        <line x1="44" y1="38" x2="152" y2="38" stroke="var(--border-line)" stroke-width="1.5"/>
+        <circle cx="56" cy="29" r="2.2" fill="var(--fill-neutral)"/>
+        <circle cx="65" cy="29" r="2.2" fill="var(--fill-neutral)"/>
+        <circle cx="74" cy="29" r="2.2" fill="var(--fill-neutral)"/>
+        <circle cx="80" cy="58" r="7" fill="var(--fill-neutral)"/>
+        <path d="M56 80L74 64L89 76L110 56L140 80V82H56V80Z" fill="var(--fill-neutral)"/>
+        <circle cx="142" cy="96" r="14" fill="var(--bg-elevated)" stroke="var(--text-secondary)" stroke-width="1.8"/>
+        <line x1="142" y1="90" x2="142" y2="102" stroke="var(--text-secondary)" stroke-width="2.2" stroke-linecap="round"/>
+        <line x1="136" y1="96" x2="148" y2="96" stroke="var(--text-secondary)" stroke-width="2.2" stroke-linecap="round"/>
+      </svg>
+      <p class="empty-state-title">No captures saved yet</p>
+      <p class="empty-state-sub">Press <span class="empty-kbd">Alt+Shift+S</span> on any webpage to capture an element.</p>
+    </div>
+    <div class="history-grid" id="history-grid"></div>
+  </div>
+
+  <!-- Caption Editor Dialog -->
+  <div class="caption-dialog-scrim d-none" id="caption-dialog-scrim" role="dialog" aria-modal="true" aria-labelledby="caption-dialog-title">
+    <div class="caption-dialog" id="caption-dialog">
+      <div class="caption-dialog-head">
+        <span class="section-label" id="caption-dialog-title">Edit caption</span>
+        <button type="button" class="cs-btn cs-btn-sm cs-btn-icon" id="btn-close-caption-dialog" aria-label="Close dialog" data-tooltip="Close (Esc)">
+          <svg class="cs-icon cs-icon-sm" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="round" aria-hidden="true">
+            <line x1="64" y1="64" x2="192" y2="192"/>
+            <line x1="192" y1="64" x2="64" y2="192"/>
+          </svg>
+        </button>
       </div>
-      <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 g-3" id="history-grid"></div>
+
+      <div class="caption-dialog-body">
+        <div class="stack-2">
+          <div>
+            <label class="field-label" for="cap-text">Main text</label>
+            <input type="text" class="cs-input" id="cap-text" placeholder="@handle or title">
+          </div>
+          <div>
+            <label class="field-label" for="cap-subtitle">Subtitle (optional)</label>
+            <input type="text" class="cs-input" id="cap-subtitle" placeholder="Secondary line or URL">
+          </div>
+        </div>
+
+        <div>
+          <span class="field-label">Position</span>
+          <div class="pos-grid" id="cap-pos-grid">
+            <button type="button" class="cs-btn cs-btn-sm" data-pos="top-left">
+              <svg class="cs-icon cs-icon-sm" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" stroke-opacity="0.45" stroke-width="1.8"/>
+                <rect x="6" y="7" width="7" height="3" rx="1" fill="currentColor"/>
+              </svg>
+              Top left
+            </button>
+            <button type="button" class="cs-btn cs-btn-sm" data-pos="top-center">
+              <svg class="cs-icon cs-icon-sm" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" stroke-opacity="0.45" stroke-width="1.8"/>
+                <rect x="8.5" y="7" width="7" height="3" rx="1" fill="currentColor"/>
+              </svg>
+              Top center
+            </button>
+            <button type="button" class="cs-btn cs-btn-sm" data-pos="top-right">
+              <svg class="cs-icon cs-icon-sm" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" stroke-opacity="0.45" stroke-width="1.8"/>
+                <rect x="11" y="7" width="7" height="3" rx="1" fill="currentColor"/>
+              </svg>
+              Top right
+            </button>
+            <button type="button" class="cs-btn cs-btn-sm" data-pos="bottom-left">
+              <svg class="cs-icon cs-icon-sm" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" stroke-opacity="0.45" stroke-width="1.8"/>
+                <rect x="6" y="14" width="7" height="3" rx="1" fill="currentColor"/>
+              </svg>
+              Bottom left
+            </button>
+            <button type="button" class="cs-btn cs-btn-sm cs-btn-accent" data-pos="bottom-center">
+              <svg class="cs-icon cs-icon-sm" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" stroke-opacity="0.45" stroke-width="1.8"/>
+                <rect x="8.5" y="14" width="7" height="3" rx="1" fill="currentColor"/>
+              </svg>
+              Bottom center
+            </button>
+            <button type="button" class="cs-btn cs-btn-sm" data-pos="bottom-right">
+              <svg class="cs-icon cs-icon-sm" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" stroke-opacity="0.45" stroke-width="1.8"/>
+                <rect x="11" y="14" width="7" height="3" rx="1" fill="currentColor"/>
+              </svg>
+              Bottom right
+            </button>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div>
+            <div class="range-row">
+              <label for="cap-size">Size</label>
+              <span class="cs-num" id="cap-size-val">13px</span>
+            </div>
+            <input type="range" class="cs-range" min="10" max="40" step="1" value="13" id="cap-size">
+          </div>
+          <div>
+            <div class="range-row">
+              <label for="cap-offset">Offset</label>
+              <span class="cs-num" id="cap-offset-val">16px</span>
+            </div>
+            <input type="range" class="cs-range" min="8" max="64" step="2" value="16" id="cap-offset">
+          </div>
+        </div>
+
+        <div>
+          <span class="field-label">Weight</span>
+          <div class="cs-seg cs-seg-full" id="cap-weight-group">
+            <button type="button" class="cs-btn cs-btn-sm" data-weight="400">
+              <svg class="cs-icon cs-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+                <line x1="6" y1="6" x2="18" y2="6"/>
+                <line x1="12" y1="6" x2="12" y2="18"/>
+              </svg>
+              Regular
+            </button>
+            <button type="button" class="cs-btn cs-btn-sm" data-weight="500">
+              <svg class="cs-icon cs-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+                <line x1="6" y1="6" x2="18" y2="6"/>
+                <line x1="12" y1="6" x2="12" y2="18"/>
+              </svg>
+              Medium
+            </button>
+            <button type="button" class="cs-btn cs-btn-sm cs-btn-accent" data-weight="700">
+              <svg class="cs-icon cs-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" aria-hidden="true">
+                <line x1="6" y1="6" x2="18" y2="6"/>
+                <line x1="12" y1="6" x2="12" y2="18"/>
+              </svg>
+              Bold
+            </button>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div>
+            <span class="field-label">Text color</span>
+            <div class="color-row">
+              <input type="color" class="annotate-color-dot" id="cap-color" value="#ffffff" aria-label="Caption text color">
+              <button type="button" class="cs-btn cs-btn-sm" id="cap-color-auto" data-tooltip="Match background automatically">Auto</button>
+            </div>
+          </div>
+          <div>
+            <div class="range-row">
+              <label for="cap-opacity">Opacity</label>
+              <span class="cs-num" id="cap-opacity-val">80%</span>
+            </div>
+            <input type="range" class="cs-range" min="20" max="100" step="5" value="80" id="cap-opacity">
+          </div>
+        </div>
+
+        <div class="stack-2">
+          <label class="cs-switch-row" for="cap-bg-toggle">
+            <span>Background plate behind caption</span>
+            <input class="cs-switch" type="checkbox" role="switch" id="cap-bg-toggle">
+          </label>
+          <div class="color-row d-none" id="cap-bg-color-row">
+            <input type="color" class="annotate-color-dot" id="cap-bg-color" value="#0f172a" aria-label="Caption background plate color">
+            <span class="field-label" style="margin-bottom: 0;">Plate color</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="caption-dialog-foot">
+        <button type="button" class="cs-btn cs-btn-sm cs-btn-danger" id="btn-reset-caption" data-tooltip="Clear caption styling">Reset</button>
+        <button type="button" class="cs-btn cs-btn-sm cs-btn-accent" id="btn-done-caption">Done</button>
+      </div>
     </div>
   </div>
 
-  <!-- Toast Container -->
-  <div class="toast-container position-fixed bottom-0 end-0 p-3">
-    <div id="studio-toast" class="toast align-items-center text-bg-success border-0" role="alert" aria-live="assertive" aria-atomic="true">
-      <div class="d-flex">
-        <div class="toast-body small fw-medium" id="studio-toast-body">Copied!</div>
-        <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+  <!-- Credits Dialog -->
+  <div class="caption-dialog-scrim d-none" id="credits-dialog-scrim" role="dialog" aria-modal="true" aria-labelledby="credits-dialog-title">
+    <div class="caption-dialog" style="width: 340px;">
+      <div class="caption-dialog-head">
+        <span class="section-label" id="credits-dialog-title">Credits</span>
+        <button type="button" class="cs-btn cs-btn-sm cs-btn-icon" id="btn-close-credits-dialog" aria-label="Close credits" data-tooltip="Close (Esc)">
+          <svg class="cs-icon cs-icon-sm" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="round" aria-hidden="true">
+            <line x1="64" y1="64" x2="192" y2="192"/>
+            <line x1="192" y1="64" x2="64" y2="192"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="caption-dialog-body">
+        <div class="credit-hero">
+          <img src="../icons/icon-128.png" alt="CrispSnap logo" width="56" height="56" class="credit-hero-icon">
+          <span class="credit-hero-title">CrispSnap</span>
+          <span class="credit-hero-version" id="credits-version">Version 1.0.0</span>
+        </div>
+
+        <hr class="cs-divider" style="margin: 0;">
+
+        <div class="credit-row">
+          <div class="credit-avatar" aria-hidden="true">AS</div>
+          <div class="credit-meta">
+            <span class="credit-name">ASDK</span>
+            <span class="credit-sub">@theonlyasdk</span>
+          </div>
+        </div>
+
+        <a
+          href="https://github.com/theonlyasdk"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="cs-btn cs-btn-accent"
+          style="width: 100%; text-decoration: none;"
+          data-tooltip="Open GitHub profile">
+          <svg class="cs-icon cs-icon-sm" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+            <path d="M208.31,75.68A59.78,59.78,0,0,0,202.93,28,8,8,0,0,0,196,24a59.75,59.75,0,0,0-48,24H124A59.75,59.75,0,0,0,76,24a8,8,0,0,0-6.93,4,59.78,59.78,0,0,0-5.38,47.68A58.14,58.14,0,0,0,56,104v8a56.06,56.06,0,0,0,48.44,55.47A39.8,39.8,0,0,0,96,192v8H72a24,24,0,0,1-24-24A40,40,0,0,0,8,136a8,8,0,0,0,0,16,24,24,0,0,1,24,24,40,40,0,0,0,40,40H96v16a8,8,0,0,0,16,0V192a24,24,0,0,1,48,0v40a8,8,0,0,0,16,0V192a39.8,39.8,0,0,0-8.44-24.53A56.06,56.06,0,0,0,216,112v-8A58.14,58.14,0,0,0,208.31,75.68Z"/>
+          </svg>
+          github.com/theonlyasdk
+        </a>
+      </div>
+
+      <div class="caption-dialog-foot" style="justify-content: flex-end;">
+        <button type="button" class="cs-btn cs-btn-sm" id="btn-done-credits">Close</button>
       </div>
     </div>
   </div>
 
-  <script src="../vendor/bootstrap/bootstrap.bundle.min.js"></script>
+  <!-- Toast Host -->
+  <div class="toast-host">
+    <div id="studio-toast" class="studio-toast d-none" role="status" aria-live="polite">
+      <span id="studio-toast-body">Copied</span>
+    </div>
+  </div>
+
   <script type="module" src="preview.js"></script>
 </body>
 </html>

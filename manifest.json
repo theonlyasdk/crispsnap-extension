@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "CrispSnap — HiDPI Element Capture",
   "version": "1.0.0",
-  "description": "Capture crisp high-DPI screenshots of any webpage element or region with a uBlock Origin-style element picker and Bootstrap 5 UI.",
+  "description": "Capture crisp high-DPI screenshots of any webpage element or region with a uBlock Origin-style element picker and Studio editor.",
   "permissions": [
     "activeTab",
     "scripting",
@@ -41,7 +41,10 @@
   "web_accessible_resources": [
     {
       "resources": [
-        "vendor/bootstrap/bootstrap.min.css"
+        "shared/design-tokens.css",
+        "assets/fonts/dm-sans-latin.woff2",
+        "assets/fonts/dm-sans-latin-ext.woff2",
+        "assets/fonts/victor-mono-latin.woff2"
       ],
       "matches": [
         "<all_urls>"

@@ -24,16 +24,20 @@
       format: 'png',
       quality: 95,
       padding: 0,
-      instantCapture: false
+      instantCapture: false,
+      lerpHighlight: true
     }
   };
 
   let host = null;
   let shadow = null;
   let els = {};
-  let cachedBootstrapCss = null;
+  let cachedTokensCss = null;
   let captureScrollTarget = null;
   let lastTargetEl = null;
+  let lerpCurrent = null; // { left, top, width, height }
+  let lerpTarget = null;
+  let lerpRafId = null;
 
   function findScrollableContainer(el) {
     let cur = el ? el.parentElement : null;
@@ -47,14 +51,22 @@
     return null;
   }
 
-  async function getShadowBootstrapCss() {
-    if (cachedBootstrapCss) return cachedBootstrapCss;
-    const url = chrome.runtime.getURL('vendor/bootstrap/bootstrap.min.css');
-    const res = await fetch(url);
-    const css = await res.text();
-    // Bootstrap 5 defines --bs-* variables on :root, which doesn't match inside Shadow DOM.
-    cachedBootstrapCss = css.replace(/:root\b/g, ':host');
-    return cachedBootstrapCss;
+  async function getShadowTokensCss(providedCss = '') {
+    if (providedCss) {
+      cachedTokensCss = providedCss;
+      return cachedTokensCss;
+    }
+    if (cachedTokensCss) return cachedTokensCss;
+    try {
+      const url = chrome.runtime.getURL('shared/design-tokens.css');
+      const res = await fetch(url);
+      const css = await res.text();
+      const fontBase = chrome.runtime.getURL('assets/fonts/');
+      cachedTokensCss = css.replace(/\.\.\/assets\/fonts\//g, fontBase);
+      return cachedTokensCss;
+    } catch {
+      return '';
+    }
   }
 
   function buildCssSelector(el) {
@@ -113,25 +125,260 @@
     };
   }
 
-  async function createUI() {
-    if (host) host.remove();
+  function ensureFontsInDocument() {
+    const STYLE_ID = 'crisp-snap-font-faces';
+    if (document.getElementById(STYLE_ID)) return;
+    try {
+      const dmLatin = chrome.runtime.getURL('assets/fonts/dm-sans-latin.woff2');
+      const dmExt = chrome.runtime.getURL('assets/fonts/dm-sans-latin-ext.woff2');
+      const vmLatin = chrome.runtime.getURL('assets/fonts/victor-mono-latin.woff2');
+      const style = document.createElement('style');
+      style.id = STYLE_ID;
+      style.textContent = `
+        @font-face {
+          font-family: 'CrispDMSans';
+          font-style: normal;
+          font-weight: 400 700;
+          font-display: swap;
+          src: url('${dmExt}') format('woff2');
+          unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+        }
+        @font-face {
+          font-family: 'CrispDMSans';
+          font-style: normal;
+          font-weight: 400 700;
+          font-display: swap;
+          src: url('${dmLatin}') format('woff2');
+          unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+        }
+        @font-face {
+          font-family: 'CrispVictorMono';
+          font-style: normal;
+          font-weight: 400 500;
+          font-display: swap;
+          src: url('${vmLatin}') format('woff2');
+          unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+        }
+      `;
+      (document.head || document.documentElement).appendChild(style);
+    } catch {
+      // ignore on restricted docs
+    }
+  }
 
-    const bootstrapCss = await getShadowBootstrapCss();
+  async function createUI(providedTokensCss = '') {
+    if (host) host.remove();
+    ensureFontsInDocument();
+
+    const tokensCss = await getShadowTokensCss(providedTokensCss);
 
     host = document.createElement('div');
     host.id = HOST_ID;
     host.setAttribute('data-bs-theme', 'dark');
-    host.style.cssText = 'position: fixed; inset: 0; z-index: 2147483647; pointer-events: none; font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;';
+    host.style.cssText = 'position: fixed; inset: 0; z-index: 2147483647; pointer-events: none;';
     shadow = host.attachShadow({ mode: 'open' });
 
     shadow.innerHTML = `
-      <style>${bootstrapCss}</style>
+      <style>${tokensCss}</style>
       <style>
-        :host, .cs-hud, .cs-badge, .cs-toast-wrap {
-          font-family: var(--bs-font-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
-          font-size: 14px;
-          line-height: 1.45;
-          color: #dee2e6;
+        /* Self-contained guaranteed base tokens & component styles inside Shadow DOM */
+        :host {
+          --font-sans: 'CrispDMSans', 'DM Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+          --font-mono: 'CrispVictorMono', 'Victor Mono', ui-monospace, Consolas, monospace;
+          --fs-sm: 12px;
+          --fs-base: 14px;
+          --sp-1: 4px;
+          --sp-2: 8px;
+          --sp-3: 12px;
+          --sp-4: 16px;
+          --r-inner: 6px;
+          --r-outer-md: 14px;
+          --bg-surface: #151b1f;
+          --bg-elevated: #1c2429;
+          --border-line: #2d3942;
+          --text-primary: #e9eff3;
+          --text-secondary: #9eb0bc;
+          --fill-neutral: #374650;
+          --text-on-neutral: #eef3f6;
+          --fill-accent: #5cbbe8;
+          --text-on-accent: #072230;
+          --fill-danger: #e46961;
+          --text-on-danger: #240806;
+          --fill-warning: #e0a53f;
+          --text-on-warning: #261904;
+          --fill-success: #4dbb7e;
+          --text-on-success: #062113;
+          --focus-ring: #7fd0f5;
+          --hover-filter: brightness(115%);
+
+          font-family: var(--font-sans);
+          font-size: var(--fs-base);
+          line-height: 1.5;
+          color: var(--text-primary);
+          box-sizing: border-box;
+        }
+        :host([data-theme="light"]) {
+          --bg-surface: #ffffff;
+          --bg-elevated: #e8eff3;
+          --border-line: #bdccd6;
+          --text-primary: #111c22;
+          --text-secondary: #435763;
+          --fill-neutral: #c0ced8;
+          --text-on-neutral: #0f1f29;
+          --fill-accent: #6ec4ed;
+          --text-on-accent: #062433;
+          --fill-danger: #f09a94;
+          --text-on-danger: #360b08;
+          --fill-warning: #f0c978;
+          --text-on-warning: #2e1e03;
+          --fill-success: #86d6a9;
+          --text-on-success: #092b18;
+          --focus-ring: #0e5f87;
+          --hover-filter: brightness(90%);
+        }
+        *, *::before, *::after {
+          box-sizing: border-box;
+        }
+        .d-none {
+          display: none !important;
+        }
+        .cs-icon {
+          display: inline-block;
+          flex-shrink: 0;
+          width: 14px;
+          height: 14px;
+        }
+        .cs-btn {
+          appearance: none;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 6px;
+          min-height: 30px;
+          padding: 0 10px;
+          border: 0;
+          border-radius: var(--r-inner);
+          background-color: var(--fill-neutral);
+          color: var(--text-on-neutral);
+          font-family: var(--font-sans);
+          font-size: var(--fs-sm);
+          font-weight: 400;
+          line-height: 1;
+          white-space: nowrap;
+          cursor: pointer;
+          user-select: none;
+        }
+        .cs-btn-sm {
+          min-height: 28px;
+          padding: 0 8px;
+          gap: 4px;
+          font-size: var(--fs-sm);
+        }
+        .cs-btn-lg {
+          min-height: 34px;
+          padding: 0 14px;
+          font-size: var(--fs-base);
+          font-weight: 500;
+        }
+        .cs-btn-icon {
+          width: 26px;
+          min-width: 26px;
+          min-height: 26px;
+          padding: 0;
+        }
+        .cs-btn-accent {
+          background-color: var(--fill-accent);
+          color: var(--text-on-accent);
+        }
+        .cs-btn-danger {
+          background-color: var(--fill-danger);
+          color: var(--text-on-danger);
+        }
+        .cs-btn-warning {
+          background-color: var(--fill-warning);
+          color: var(--text-on-warning);
+        }
+        .cs-btn:hover:not(:disabled) {
+          filter: var(--hover-filter);
+        }
+        .cs-btn:active:not(:disabled) {
+          filter: brightness(70%);
+        }
+        .cs-btn:focus-visible {
+          outline: 2px solid var(--focus-ring);
+          outline-offset: 2px;
+        }
+        .cs-btn:disabled {
+          opacity: 0.45;
+          cursor: not-allowed;
+        }
+        .cs-seg {
+          display: inline-flex;
+          gap: 1px;
+        }
+        .cs-seg > .cs-btn {
+          flex: 1 1 0;
+          border-radius: 0;
+        }
+        .cs-seg > .cs-btn:first-child {
+          border-top-left-radius: var(--r-inner);
+          border-bottom-left-radius: var(--r-inner);
+        }
+        .cs-seg > .cs-btn:last-child,
+        .cs-seg > .cs-btn.is-last-visible {
+          border-top-right-radius: var(--r-inner);
+          border-bottom-right-radius: var(--r-inner);
+        }
+        .cs-seg-full {
+          display: flex;
+          width: 100%;
+        }
+        .cs-link-btn {
+          appearance: none;
+          display: inline-flex;
+          align-items: center;
+          gap: 4px;
+          padding: 2px 4px;
+          border: 0;
+          border-radius: 4px;
+          background: transparent;
+          color: var(--text-secondary);
+          font-family: var(--font-sans);
+          font-size: var(--fs-sm);
+          cursor: pointer;
+        }
+        .cs-link-btn:hover {
+          filter: var(--hover-filter);
+        }
+        .cs-link-btn:active {
+          filter: brightness(70%);
+        }
+        .cs-range {
+          appearance: none;
+          display: block;
+          width: 100%;
+          height: 20px;
+          margin: 0;
+          background: transparent;
+          cursor: pointer;
+        }
+        .cs-range::-webkit-slider-runnable-track {
+          height: 4px;
+          border-radius: 2px;
+          background: var(--fill-neutral);
+        }
+        .cs-range::-webkit-slider-thumb {
+          appearance: none;
+          width: 14px;
+          height: 14px;
+          margin-top: -5px;
+          border: 0;
+          border-radius: 50%;
+          background: var(--fill-accent);
+        }
+        .cs-num {
+          font-family: var(--font-sans);
+          font-variant-numeric: tabular-nums;
         }
         .cs-backdrop-capture {
           position: fixed;
@@ -146,72 +393,141 @@
         .cs-highlight {
           position: fixed;
           pointer-events: none;
-          border: 2px solid #0d6efd;
-          background: rgba(13, 110, 253, 0.14);
-          box-shadow: 0 0 0 9999px rgba(10, 14, 24, 0.34);
-          border-radius: 3px;
-          transition: top 55ms ease-out, left 55ms ease-out, width 55ms ease-out, height 55ms ease-out, border-color 120ms ease;
+          border: 2px solid var(--fill-accent);
+          background: rgba(92, 187, 232, 0.14);
+          box-shadow: 0 0 0 9999px rgba(14, 19, 22, 0.36);
+          border-radius: 2px;
           display: none;
         }
         .cs-highlight.is-locked {
-          border-color: #20c997;
-          background: rgba(32, 201, 151, 0.10);
-          box-shadow: 0 0 0 9999px rgba(10, 14, 24, 0.45);
+          border-color: var(--fill-success);
+          background: rgba(77, 187, 126, 0.12);
+          box-shadow: 0 0 0 9999px rgba(14, 19, 22, 0.46);
         }
         .cs-highlight.is-area {
-          transition: none;
           border-style: dashed;
-          border-color: #38bdf8;
-          background: rgba(56, 189, 248, 0.14);
+          border-color: var(--fill-accent);
+          background: rgba(92, 187, 232, 0.14);
         }
         .cs-badge {
           position: fixed;
           pointer-events: none;
           z-index: 2;
           display: none;
-          font-size: 11px;
+          font-family: var(--font-sans);
+          font-variant-numeric: tabular-nums;
+          font-size: var(--fs-sm);
           line-height: 1.3;
           padding: 4px 8px;
-          border-radius: 6px;
-          background: rgba(17, 24, 39, 0.94);
-          color: #f8fafc;
-          border: 1px solid rgba(255, 255, 255, 0.16);
-          box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+          border-radius: var(--r-inner);
+          background: var(--bg-surface);
+          color: var(--text-primary);
+          border: 1px solid var(--border-line);
+          box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
           white-space: nowrap;
-          backdrop-filter: blur(6px);
         }
         .cs-hud {
           position: fixed;
           right: 16px;
           bottom: 16px;
-          width: 296px;
+          width: 300px;
           pointer-events: auto;
           z-index: 10;
-          box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
-          border: 1px solid rgba(255, 255, 255, 0.14) !important;
-          backdrop-filter: blur(10px);
+          background: var(--bg-surface);
+          color: var(--text-primary);
+          border: 1px solid var(--border-line);
+          border-radius: var(--r-outer-md);
+          box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48);
+          overflow: hidden;
         }
         .cs-hud-header {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          padding: var(--sp-2) var(--sp-3);
+          background: var(--bg-elevated);
+          border-bottom: 1px solid var(--border-line);
           cursor: grab;
           user-select: none;
         }
         .cs-hud-header:active {
           cursor: grabbing;
         }
+        .cs-hud-title {
+          font-size: var(--fs-base);
+          font-weight: 700;
+          line-height: 1;
+          color: var(--text-primary);
+          display: inline-flex;
+          align-items: center;
+        }
+        .cs-hud-body {
+          display: flex;
+          flex-direction: column;
+          gap: var(--sp-2);
+          padding: var(--sp-3);
+        }
+        .cs-meta-row {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: var(--sp-2);
+        }
         .cs-selector-code {
-          font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-          font-size: 11px;
+          font-family: var(--font-mono);
+          font-style: normal;
+          font-size: var(--fs-sm);
+          color: var(--fill-accent);
           white-space: nowrap;
           overflow: hidden;
           text-overflow: ellipsis;
+          min-width: 0;
+        }
+        .cs-size-meta {
+          font-family: var(--font-sans);
+          font-variant-numeric: tabular-nums;
+          font-size: var(--fs-sm);
+          color: var(--text-secondary);
+          flex-shrink: 0;
+        }
+        :host([data-theme="light"]) .cs-selector-code {
+          color: #0e5f87;
+        }
+        .cs-control-row {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: var(--sp-2);
+        }
+        .cs-label {
+          font-size: var(--fs-sm);
+          color: var(--text-secondary);
+          flex-shrink: 0;
         }
         .cs-toast-wrap {
           position: fixed;
           top: 20px;
-          left: 50%;
-          transform: translateX(-50%);
+          left: 0;
+          right: 0;
+          display: flex;
+          justify-content: center;
           z-index: 20;
           pointer-events: none;
+        }
+        .cs-page-toast {
+          padding: var(--sp-2) var(--sp-3);
+          border-radius: var(--r-inner);
+          background: var(--fill-success);
+          color: var(--text-on-success);
+          font-size: var(--fs-sm);
+          box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+        }
+        .cs-page-toast.is-danger {
+          background: var(--fill-danger);
+          color: var(--text-on-danger);
+        }
+        .w-full {
+          width: 100%;
         }
       </style>
 
@@ -221,105 +537,116 @@
 
       <div class="cs-toast-wrap" id="cs-toast-wrap"></div>
 
-      <div class="card text-bg-dark cs-hud" data-bs-theme="dark" id="cs-hud">
-        <div class="card-header cs-hud-header d-flex align-items-center justify-content-between py-2 px-3" id="cs-hud-drag">
-          <span class="small fw-semibold" id="cs-status-text">Pick element</span>
-          <button type="button" class="btn-close btn-close-white" style="font-size: 0.65rem;" aria-label="Close" id="cs-close-btn" title="Cancel (Esc)"></button>
+      <div class="cs-hud" id="cs-hud">
+        <div class="cs-hud-header" id="cs-hud-drag">
+          <span class="cs-hud-title" id="cs-status-text">Pick element</span>
+          <button type="button" class="cs-btn cs-btn-sm cs-btn-icon" aria-label="Close picker" id="cs-close-btn" title="Cancel (Esc)">
+            <svg class="cs-icon cs-icon-sm" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="round" aria-hidden="true">
+              <line x1="64" y1="64" x2="192" y2="192"/>
+              <line x1="192" y1="64" x2="64" y2="192"/>
+            </svg>
+          </button>
         </div>
 
-        <div class="card-body p-3">
-          <!-- Mode Switch -->
-          <div class="btn-group btn-group-sm w-100 mb-2" role="group" aria-label="Selection mode">
-            <button type="button" class="btn btn-primary d-flex align-items-center justify-content-center gap-1" id="cs-mode-element">
-              <svg width="13" height="13" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
-                <path d="M8.5.5a.5.5 0 0 0-1 0v.518A7 7 0 0 0 1.018 7.5H.5a.5.5 0 0 0 0 1h.518A7 7 0 0 0 7.5 14.982v.518a.5.5 0 0 0 1 0v-.518A7 7 0 0 0 14.982 8.5h.518a.5.5 0 0 0 0-1h-.518A7 7 0 0 0 8.5 1.018zm-6.48 7A6 6 0 0 1 7.5 2.02v.48a.5.5 0 0 0 1 0v-.48a6 6 0 0 1 5.48 5.48h-.48a.5.5 0 0 0 0 1h.48a6 6 0 0 1-5.48 5.48v-.48a.5.5 0 0 0-1 0v.48A6 6 0 0 1 2.02 8.5h.48a.5.5 0 0 0 0-1zM8 10a2 2 0 1 0 0-4 2 2 0 0 0 0 4"/>
+        <div class="cs-hud-body">
+          <div class="cs-seg cs-seg-full" role="group" aria-label="Selection mode">
+            <button type="button" class="cs-btn cs-btn-sm cs-btn-accent" id="cs-mode-element">
+              <svg class="cs-icon" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+                <path d="M232,120h-8.34A96.14,96.14,0,0,0,136,32.34V24a8,8,0,0,0-16,0v8.34A96.14,96.14,0,0,0,32.34,120H24a8,8,0,0,0,0,16h8.34A96.14,96.14,0,0,0,120,223.66V232a8,8,0,0,0,16,0v-8.34A96.14,96.14,0,0,0,223.66,136H232a8,8,0,0,0,0-16ZM128,160a32,32,0,1,1,32-32A32,32,0,0,1,128,160Z"/>
               </svg>
               Element
             </button>
-            <button type="button" class="btn btn-outline-secondary d-flex align-items-center justify-content-center gap-1" id="cs-mode-area">
-              <svg width="13" height="13" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
-                <path d="M0 3.5A1.5 1.5 0 0 1 1.5 2h1A.5.5 0 0 1 3 2.5v1a.5.5 0 0 1-.5.5h-1a.5.5 0 0 0-.5.5v1a.5.5 0 0 1-.5.5h-1A.5.5 0 0 1 0 5.5zM13.5 2A1.5 1.5 0 0 1 15 3.5v2a.5.5 0 0 1-1 0v-2a.5.5 0 0 0-.5-.5h-1a.5.5 0 0 1 0-1zM0 10.5a.5.5 0 0 1 .5-.5h1a.5.5 0 0 1 .5.5v1a.5.5 0 0 0 .5.5h1a.5.5 0 0 1 0 1h-1A1.5 1.5 0 0 1 0 11.5zM15 10.5v1a1.5 1.5 0 0 1-1.5 1.5h-1a.5.5 0 0 1 0-1h1a.5.5 0 0 0 .5-.5v-1a.5.5 0 0 1 1 0M5 2.5a.5.5 0 0 1 .5-.5h5a.5.5 0 0 1 0 1h-5a.5.5 0 0 1-.5-.5m0 10a.5.5 0 0 1 .5-.5h5a.5.5 0 0 1 0 1h-5a.5.5 0 0 1-.5-.5M.5 7a.5.5 0 0 1 .5.5v1a.5.5 0 0 1-1 0v-1A.5.5 0 0 1 .5 7m14 0a.5.5 0 0 1 .5.5v1a.5.5 0 0 1-1 0v-1a.5.5 0 0 1 .5-.5"/>
+            <button type="button" class="cs-btn cs-btn-sm" id="cs-mode-area">
+              <svg class="cs-icon" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+                <path d="M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM184,184H72V72H184Z"/>
               </svg>
               Area
             </button>
           </div>
 
-          <!-- Selector & DOM Tree Navigation -->
-          <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
-            <span class="cs-selector-code text-info" id="cs-selector-label">Hover page…</span>
-            <span class="small text-secondary flex-shrink-0" id="cs-size-label">—</span>
+          <div class="cs-meta-row">
+            <span class="cs-selector-code" id="cs-selector-label">Hover page</span>
+            <span class="cs-size-meta" id="cs-size-label">—</span>
           </div>
 
-          <div class="btn-group btn-group-sm w-100 mb-3" id="cs-element-box">
-            <button type="button" class="btn btn-outline-secondary d-flex align-items-center justify-content-center gap-1" id="cs-parent-btn" title="Parent (↑)">
-              <svg width="12" height="12" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
-                <path fill-rule="evenodd" d="M8 15a.5.5 0 0 0 .5-.5V2.707l3.146 3.147a.5.5 0 0 0 .708-.708l-4-4a.5.5 0 0 0-.708 0l-4 4a.5.5 0 1 0 .708.708L7.5 2.707V14.5a.5.5 0 0 0 .5.5"/>
+          <div class="cs-seg cs-seg-full" id="cs-element-box">
+            <button type="button" class="cs-btn cs-btn-sm" id="cs-parent-btn" title="Select parent (Up arrow)">
+              <svg class="cs-icon" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="128" y1="208" x2="128" y2="48"/>
+                <polyline points="64 112 128 48 192 112"/>
               </svg>
               Parent
             </button>
-            <button type="button" class="btn btn-outline-secondary d-flex align-items-center justify-content-center gap-1" id="cs-child-btn" title="Child (↓)">
-              <svg width="12" height="12" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
-                <path fill-rule="evenodd" d="M8 1a.5.5 0 0 1 .5.5v11.793l3.146-3.147a.5.5 0 0 1 .708.708l-4 4a.5.5 0 0 1-.708 0l-4-4a.5.5 0 0 1 .708-.708L7.5 13.293V1.5A.5.5 0 0 1 8 1"/>
+            <button type="button" class="cs-btn cs-btn-sm" id="cs-child-btn" title="Select child (Down arrow)">
+              <svg class="cs-icon" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="128" y1="48" x2="128" y2="208"/>
+                <polyline points="64 144 128 208 192 144"/>
               </svg>
               Child
             </button>
-            <button type="button" class="btn btn-outline-danger d-flex align-items-center justify-content-center gap-1" id="cs-hide-btn" title="Hide element (H)">
-              <svg width="12" height="12" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
-                <path d="M13.359 11.238C15.06 9.72 16 8 16 8s-3-5.5-8-5.5a7 7 0 0 0-2.79.588l.77.771A6 6 0 0 1 8 3.5c2.12 0 3.879 1.168 5.168 2.457A13 13 0 0 1 14.828 8q-.086.13-.195.288c-.335.48-.83 1.12-1.465 1.755q-.247.248-.517.486z"/>
-                <path d="M11.297 9.176a3.5 3.5 0 0 0-4.474-4.474l.823.823a2.5 2.5 0 0 1 2.829 2.829zm-2.943 1.299.822.822a3.5 3.5 0 0 1-4.474-4.474l.823.823a2.5 2.5 0 0 0 2.829 2.829"/>
-                <path d="M3.35 5.47q-.27.24-.518.487A13 13 0 0 0 1.172 8l.195.288c.335.48.83 1.12 1.465 1.755C4.121 11.332 5.881 12.5 8 12.5c.716 0 1.39-.133 2.02-.36l.77.772A7 7 0 0 1 8 13.5C3 13.5 0 8 0 8s.939-1.721 2.641-3.238l.708.709zm10.296 8.884-12-12 .708-.708 12 12z"/>
+            <button type="button" class="cs-btn cs-btn-sm cs-btn-danger is-last-visible" id="cs-hide-btn" title="Hide element (H)">
+              <svg class="cs-icon" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+                <path d="M53.92,34.62A8,8,0,1,0,42.08,45.38L61.32,66.55C25,88.84,9.38,123.2,8.69,124.76a8,8,0,0,0,0,6.5c.35.79,8.82,19.57,27.65,38.4C61.43,194.74,93.12,208,128,208a127.11,127.11,0,0,0,52.07-10.83l22,24.21a8,8,0,1,0,11.84-10.76ZM128,168a40,40,0,0,1-39.41-46.72l52.13,57.34A39.78,39.78,0,0,1,128,168Z"/>
               </svg>
               Hide
             </button>
-            <button type="button" class="btn btn-outline-warning" id="cs-unlock-btn" style="display:none;" title="Pick another">Re-pick</button>
+            <button type="button" class="cs-btn cs-btn-sm cs-btn-warning" id="cs-unlock-btn" style="display:none;" title="Pick another element">
+              <svg class="cs-icon" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="80 104 32 104 32 56"/>
+                <path d="M64,192a88,88,0,1,0-24-88l-8,0"/>
+              </svg>
+              Re-pick
+            </button>
           </div>
 
-          <button type="button" class="btn btn-link btn-sm text-secondary text-decoration-none p-0 mb-2 d-none" id="cs-restore-btn">
+          <button type="button" class="cs-link-btn cs-link-btn-muted d-none" id="cs-restore-btn" style="align-self: flex-start;">
             Restore hidden (0)
           </button>
 
-          <!-- DPI & Padding -->
-          <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
-            <span class="small text-secondary">DPI</span>
-            <div class="btn-group btn-group-sm" role="group" id="cs-dpi-group">
-              <button type="button" class="btn btn-outline-secondary" data-dpi="0">1x</button>
-              <button type="button" class="btn btn-outline-secondary" data-dpi="2">2x</button>
-              <button type="button" class="btn btn-outline-secondary" data-dpi="3">3x</button>
-              <button type="button" class="btn btn-outline-secondary" data-dpi="4">4x</button>
+          <div class="cs-control-row">
+            <span class="cs-label">Scale</span>
+            <div class="cs-seg" role="group" id="cs-dpi-group">
+              <button type="button" class="cs-btn cs-btn-sm cs-num" data-dpi="0">1x</button>
+              <button type="button" class="cs-btn cs-btn-sm cs-num" data-dpi="2">2x</button>
+              <button type="button" class="cs-btn cs-btn-sm cs-num" data-dpi="3">3x</button>
+              <button type="button" class="cs-btn cs-btn-sm cs-num" data-dpi="4">4x</button>
             </div>
           </div>
 
-          <div class="d-flex align-items-center gap-2 mb-3">
-            <span class="small text-secondary flex-shrink-0">Pad</span>
-            <input type="range" class="form-range" min="0" max="48" step="4" id="cs-padding-range">
-            <span class="small text-secondary flex-shrink-0" style="width: 30px; text-align: right;" id="cs-padding-val">0px</span>
+          <div class="cs-control-row">
+            <span class="cs-label">Engine</span>
+            <div class="cs-seg" role="group" aria-label="Capture engine" id="cs-engine-group">
+              <button type="button" class="cs-btn cs-btn-sm" data-engine="auto" title="Auto: HiDPI when above native DPR">Auto</button>
+              <button type="button" class="cs-btn cs-btn-sm" data-engine="hidpi" title="Force HiDPI debugger capture">HiDPI</button>
+              <button type="button" class="cs-btn cs-btn-sm" data-engine="standard" title="Standard capture (no browser infobar)">Standard</button>
+            </div>
           </div>
 
-          <!-- Action Buttons -->
-          <div class="d-grid gap-2">
-            <button type="button" class="btn btn-primary btn-sm fw-medium d-flex align-items-center justify-content-center gap-2" id="cs-capture-preview-btn" disabled>
-              <svg width="14" height="14" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
-                <path d="M10.5 8.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0"/>
-                <path d="M2 4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-1.172a2 2 0 0 1-1.414-.586l-.828-.828A2 2 0 0 0 9.172 2H6.828a2 2 0 0 0-1.414.586l-.828.828A2 2 0 0 1 3.172 4zm.5 2a.5.5 0 1 1 0-1 .5.5 0 0 1 0 1m9 2.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0"/>
+          <div class="cs-control-row">
+            <span class="cs-label">Pad</span>
+            <input type="range" class="cs-range" min="0" max="48" step="4" id="cs-padding-range">
+            <span class="cs-size-meta" style="width: 34px; text-align: right;" id="cs-padding-val">0px</span>
+          </div>
+
+          <button type="button" class="cs-btn cs-btn-accent cs-btn-lg w-full" id="cs-capture-preview-btn" disabled title="Capture and open in Studio (Enter)">
+            <svg class="cs-icon" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+              <path d="M208,56H180.28L166.65,35.56A8,8,0,0,0,160,32H96a8,8,0,0,0-6.65,3.56L75.71,56H48A24,24,0,0,0,24,80V192a24,24,0,0,0,24,24H208a24,24,0,0,0,24-24V80A24,24,0,0,0,208,56Zm-80,120a40,40,0,1,1,40-40A40,40,0,0,1,128,176Z"/>
+            </svg>
+            Capture
+          </button>
+          <div class="cs-seg cs-seg-full">
+            <button type="button" class="cs-btn cs-btn-sm" id="cs-copy-btn" disabled title="Copy PNG to clipboard">
+              <svg class="cs-icon" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+                <path d="M216,32H88a8,8,0,0,0-8,8V80H40a8,8,0,0,0-8,8V216a8,8,0,0,0,8,8H168a8,8,0,0,0,8-8V176h40a8,8,0,0,0,8-8V40A8,8,0,0,0,216,32ZM160,208H48V96H160Z"/>
               </svg>
-              Capture
+              Copy PNG
             </button>
-            <div class="btn-group btn-group-sm">
-              <button type="button" class="btn btn-outline-secondary d-flex align-items-center justify-content-center gap-1" id="cs-copy-btn" disabled>
-                <svg width="12" height="12" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
-                  <path d="M4 1.5H3a2 2 0 0 0-2 2V14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V3.5a2 2 0 0 0-2-2h-1v1h1a1 1 0 0 1 1 1V14a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V3.5a1 1 0 0 1 1-1h1z"/>
-                  <path d="M9.5 1a.5.5 0 0 1 .5.5v1a.5.5 0 0 1-.5.5h-3a.5.5 0 0 1-.5-.5v-1a.5.5 0 0 1 .5-.5zm-3-1A1.5 1.5 0 0 0 5 1.5v1A1.5 1.5 0 0 0 6.5 4h3A1.5 1.5 0 0 0 11 2.5v-1A1.5 1.5 0 0 0 9.5 0z"/>
-                </svg>
-                Copy PNG
-              </button>
-              <button type="button" class="btn btn-outline-secondary d-flex align-items-center justify-content-center gap-1" id="cs-download-btn" disabled>
-                <svg width="12" height="12" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
-                  <path d="M.5 9.9a.5.5 0 0 1 .5.5v2.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2.5a.5.5 0 0 1 1 0v2.5a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2v-2.5a.5.5 0 0 1 .5-.5"/>
-                  <path d="M7.646 11.854a.5.5 0 0 0 .708 0l3-3a.5.5 0 0 0-.708-.708L8.5 10.293V1.5a.5.5 0 0 0-1 0v8.793L5.354 8.146a.5.5 0 1 0-.708.708z"/>
-                </svg>
-                Save
-              </button>
-            </div>
+            <button type="button" class="cs-btn cs-btn-sm" id="cs-download-btn" disabled title="Download image file">
+              <svg class="cs-icon" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+                <path d="M224,144v64a16,16,0,0,1-16,16H48a16,16,0,0,1-16-16V144a8,8,0,0,1,16,0v64H208V144a8,8,0,0,1,16,0Zm-101.66,5.66a8,8,0,0,0,11.32,0l40-40a8,8,0,0,0-11.32-11.32L136,124.69V32a8,8,0,0,0-16,0v92.69L93.66,98.34a8,8,0,0,0-11.32,11.32Z"/>
+              </svg>
+              Save
+            </button>
           </div>
         </div>
       </div>
@@ -347,6 +674,7 @@
       restoreBtn: shadow.getElementById('cs-restore-btn'),
       unlockBtn: shadow.getElementById('cs-unlock-btn'),
       dpiGroup: shadow.getElementById('cs-dpi-group'),
+      engineGroup: shadow.getElementById('cs-engine-group'),
       paddingRange: shadow.getElementById('cs-padding-range'),
       paddingVal: shadow.getElementById('cs-padding-val'),
       capturePreviewBtn: shadow.getElementById('cs-capture-preview-btn'),
@@ -359,15 +687,21 @@
   }
 
   function syncHudControls() {
+    if (host) {
+      const theme = state.settings.theme === 'light' ? 'light' : 'dark';
+      host.setAttribute('data-theme', theme);
+      host.setAttribute('data-bs-theme', theme);
+    }
     const isArea = state.mode === 'area';
     els.captureLayer.classList.toggle('is-area-mode', isArea);
-    els.modeElement.className = `btn d-flex align-items-center justify-content-center gap-1 ${!isArea ? 'btn-primary' : 'btn-outline-secondary'}`;
-    els.modeArea.className = `btn d-flex align-items-center justify-content-center gap-1 ${isArea ? 'btn-primary' : 'btn-outline-secondary'}`;
+    els.modeElement.className = `cs-btn cs-btn-sm${!isArea ? ' cs-btn-accent' : ''}`;
+    els.modeArea.className = `cs-btn cs-btn-sm${isArea ? ' cs-btn-accent' : ''}`;
 
     els.parentBtn.disabled = isArea || !(state.lockedEl || state.hoveredEl)?.parentElement;
     els.childBtn.disabled = isArea || !((state.lockedEl || state.hoveredEl)?.firstElementChild || state.childStack.length > 0);
     els.hideBtn.disabled = isArea || !(state.lockedEl || state.hoveredEl);
-    els.unlockBtn.style.display = state.locked ? 'inline-block' : 'none';
+    els.unlockBtn.style.display = state.locked ? 'inline-flex' : 'none';
+    els.hideBtn.classList.toggle('is-last-visible', !state.locked);
 
     if (state.hiddenElements.length > 0) {
       els.restoreBtn.classList.remove('d-none');
@@ -381,7 +715,12 @@
 
     els.dpiGroup.querySelectorAll('button').forEach((btn) => {
       const val = Number(btn.dataset.dpi);
-      btn.className = `btn ${val === Number(state.settings.dpiScale) ? 'btn-primary' : 'btn-outline-secondary'}`;
+      btn.className = `cs-btn cs-btn-sm cs-num${val === Number(state.settings.dpiScale) ? ' cs-btn-accent' : ''}`;
+    });
+
+    const curEngine = state.settings.engine || 'auto';
+    els.engineGroup.querySelectorAll('button').forEach((btn) => {
+      btn.className = `cs-btn cs-btn-sm${btn.dataset.engine === curEngine ? ' cs-btn-accent' : ''}`;
     });
 
     const hasSelection = Boolean(getTargetRect()) && (state.locked || isArea && state.areaRect);
@@ -390,25 +729,83 @@
     els.downloadBtn.disabled = !hasSelection;
 
     if (state.locked) {
-      els.statusText.textContent = isArea ? 'Area locked — ready' : 'Element locked — ready';
+      els.statusText.textContent = isArea ? 'Area locked' : 'Element locked';
     } else {
-      els.statusText.textContent = isArea ? 'Drag to select area' : 'Hover & click element';
+      els.statusText.textContent = isArea ? 'Drag to select area' : 'Pick element';
     }
+  }
+
+  function applyHighlightBox(left, top, width, height) {
+    els.highlight.style.left = `${left}px`;
+    els.highlight.style.top = `${top}px`;
+    els.highlight.style.width = `${width}px`;
+    els.highlight.style.height = `${height}px`;
+  }
+
+  function stopLerpLoop() {
+    if (lerpRafId !== null) {
+      cancelAnimationFrame(lerpRafId);
+      lerpRafId = null;
+    }
+  }
+
+  function stepLerpLoop() {
+    lerpRafId = null;
+    if (!state.active || !lerpCurrent || !lerpTarget || !els.highlight) return;
+
+    const ease = 0.25;
+    lerpCurrent.left += (lerpTarget.left - lerpCurrent.left) * ease;
+    lerpCurrent.top += (lerpTarget.top - lerpCurrent.top) * ease;
+    lerpCurrent.width += (lerpTarget.width - lerpCurrent.width) * ease;
+    lerpCurrent.height += (lerpTarget.height - lerpCurrent.height) * ease;
+
+    const settled =
+      Math.abs(lerpTarget.left - lerpCurrent.left) < 0.25 &&
+      Math.abs(lerpTarget.top - lerpCurrent.top) < 0.25 &&
+      Math.abs(lerpTarget.width - lerpCurrent.width) < 0.25 &&
+      Math.abs(lerpTarget.height - lerpCurrent.height) < 0.25;
+
+    if (settled) {
+      lerpCurrent = { ...lerpTarget };
+      applyHighlightBox(lerpCurrent.left, lerpCurrent.top, lerpCurrent.width, lerpCurrent.height);
+      return;
+    }
+
+    applyHighlightBox(lerpCurrent.left, lerpCurrent.top, lerpCurrent.width, lerpCurrent.height);
+    lerpRafId = requestAnimationFrame(stepLerpLoop);
   }
 
   function updateHighlight() {
     const rect = getTargetRect();
     if (!rect) {
+      stopLerpLoop();
+      lerpCurrent = null;
+      lerpTarget = null;
       els.highlight.style.display = 'none';
       els.badge.style.display = 'none';
       return;
     }
 
     els.highlight.style.display = 'block';
-    els.highlight.style.left = `${rect.viewportLeft}px`;
-    els.highlight.style.top = `${rect.viewportTop}px`;
-    els.highlight.style.width = `${rect.width}px`;
-    els.highlight.style.height = `${rect.height}px`;
+    const nextBox = {
+      left: rect.viewportLeft,
+      top: rect.viewportTop,
+      width: rect.width,
+      height: rect.height
+    };
+
+    const useLerp = Boolean(state.settings.lerpHighlight) && state.mode === 'element';
+    if (!useLerp || !lerpCurrent) {
+      stopLerpLoop();
+      lerpCurrent = { ...nextBox };
+      lerpTarget = { ...nextBox };
+      applyHighlightBox(nextBox.left, nextBox.top, nextBox.width, nextBox.height);
+    } else {
+      lerpTarget = nextBox;
+      if (lerpRafId === null) {
+        lerpRafId = requestAnimationFrame(stepLerpLoop);
+      }
+    }
 
     els.highlight.classList.toggle('is-locked', state.locked);
     els.highlight.classList.toggle('is-area', state.mode === 'area');
@@ -512,7 +909,7 @@
   function showPageToast(message, variant = 'success') {
     if (!els.toastWrap) return;
     const toast = document.createElement('div');
-    toast.className = `alert alert-${variant} py-2 px-3 shadow-lg mb-0 small fw-semibold`;
+    toast.className = `cs-page-toast${variant === 'danger' ? ' is-danger' : ''}`;
     toast.textContent = message;
     els.toastWrap.innerHTML = '';
     els.toastWrap.appendChild(toast);
@@ -534,6 +931,10 @@
 
     const targetEl = state.locked ? state.lockedEl : state.hoveredEl;
     lastTargetEl = targetEl || null;
+    document.querySelectorAll('[data-crisp-snap-target]').forEach((n) => n.removeAttribute('data-crisp-snap-target'));
+    if (targetEl && state.mode === 'element') {
+      targetEl.setAttribute('data-crisp-snap-target', '1');
+    }
     captureScrollTarget = findScrollableContainer(targetEl);
     const selector = state.mode === 'area' ? 'Custom Area' : buildCssSelector(targetEl);
 
@@ -546,6 +947,7 @@
         type: 'CRISP_CAPTURE_REQUEST',
         payload: {
           rect,
+          padding: Number(state.settings.padding) || 0,
           viewport,
           nativeDpr: window.devicePixelRatio || 1,
           dpiScale: state.settings.dpiScale,
@@ -567,7 +969,7 @@
         const blob = await res.blob();
         await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
         host.style.display = 'block';
-        showPageToast(`Copied ${response.capture.pixelWidth}×${response.capture.pixelHeight}px PNG to clipboard!`);
+        showPageToast(`Copied ${response.capture.pixelWidth}×${response.capture.pixelHeight}px PNG`);
         setTimeout(stopPicker, 1300);
         return;
       }
@@ -732,7 +1134,7 @@
     window.addEventListener('resize', onScrollOrResize, true);
 
     els.hudDrag.addEventListener('mousedown', (e) => {
-      if (e.target === els.closeBtn) return;
+      if (e.target.closest('#cs-close-btn')) return;
       const rect = els.hud.getBoundingClientRect();
       state.isDraggingHud = true;
       state.hudOffset = { x: e.clientX - rect.left, y: e.clientY - rect.top };
@@ -782,6 +1184,17 @@
       syncHudControls();
     });
 
+    els.engineGroup.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-engine]');
+      if (!btn) return;
+      state.settings.engine = btn.dataset.engine;
+      chrome.runtime.sendMessage({
+        type: 'CRISP_SAVE_SETTINGS',
+        settings: { engine: state.settings.engine }
+      });
+      syncHudControls();
+    });
+
     els.paddingRange.addEventListener('input', () => {
       state.settings.padding = Number(els.paddingRange.value);
       updateHighlight();
@@ -800,7 +1213,7 @@
     els.downloadBtn.addEventListener('click', () => executeCapture('download'));
   }
 
-  async function startPicker(mode = 'element', settings = {}) {
+  async function startPicker(mode = 'element', settings = {}, tokensCss = '') {
     state.active = true;
     state.mode = mode;
     state.locked = false;
@@ -810,10 +1223,14 @@
     state.hiddenElements = [];
     state.areaRect = null;
     state.settings = { ...state.settings, ...settings };
-    await createUI();
+    await createUI(tokensCss);
   }
 
   function stopPicker() {
+    stopLerpLoop();
+    lerpCurrent = null;
+    lerpTarget = null;
+    document.querySelectorAll('[data-crisp-snap-target]').forEach((n) => n.removeAttribute('data-crisp-snap-target'));
     restoreHiddenElements();
     state.active = false;
     window.removeEventListener('mousemove', onMouseMove, true);
@@ -831,22 +1248,38 @@
     }
   }
 
+  function onStorageChanged(changes, areaName) {
+    if (areaName !== 'local' || !changes.settings?.newValue) return;
+    state.settings = { ...state.settings, ...changes.settings.newValue };
+    if (state.active) {
+      updateHighlight();
+      syncHudControls();
+    }
+  }
+
   window.__crispSnapCleanup = () => {
     stopPicker();
     chrome.runtime.onMessage.removeListener(onRuntimeMessage);
+    chrome.storage.onChanged.removeListener(onStorageChanged);
   };
 
   function onRuntimeMessage(message, _sender, sendResponse) {
     if (message.type === 'CRISP_START_PICKER') {
       (async () => {
         try {
-          await startPicker(message.mode || 'element', message.settings || {});
+          await startPicker(message.mode || 'element', message.settings || {}, message.tokensCss || '');
           sendResponse({ ok: true });
         } catch (err) {
           sendResponse({ ok: false, error: err?.message || String(err) });
         }
       })();
       return true;
+    }
+
+    if (message.type === 'CRISP_GET_LIVE_RECT') {
+      const targetRect = getTargetRect();
+      sendResponse({ rect: targetRect });
+      return false;
     }
 
     if (message.type === 'CRISP_GET_SCROLL') {
@@ -890,4 +1323,5 @@
   }
 
   chrome.runtime.onMessage.addListener(onRuntimeMessage);
+  chrome.storage.onChanged.addListener(onStorageChanged);
 })();
